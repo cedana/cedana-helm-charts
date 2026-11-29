@@ -49,8 +49,16 @@ spec:
             - name: host-volume
               mountPath: /host
               readOnly: false
-          command: ["/bin/bash"]
-          args: ["scripts/uninstall-k8s.sh"]
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              # This pod also lands on nodes where csx was never installed.
+              if [ ! -x /host/usr/local/bin/csx ]; then
+                echo "csx not installed on this node, nothing to do"
+                exit 0
+              fi
+              exec chroot /host /usr/local/bin/csx --uninstall
         {{- end }}
       volumes:
         - name: varlog
