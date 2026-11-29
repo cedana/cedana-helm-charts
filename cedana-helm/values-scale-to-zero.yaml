@@ -1,0 +1,49 @@
+# A GPU node pool that scales to 0 nodes, on top of values-inference-box.yaml. The node pools must
+# follow the GPU pool contract in the README ("Scale to Zero on Google Cloud").
+#   helm upgrade --install cedana ./cedana-helm -n cedana-system --create-namespace \
+#     -f cedana-helm/values-inference-box.yaml -f cedana-helm/values-scale-to-zero.yaml \
+#     --set config.url=$CEDANA_URL --set config.authToken=$CEDANA_AUTH_TOKEN --set config.clusterId=$CLUSTER_ID \
+#     --set csx.nfsServer=$NFS_SHARE --set csx.nfsPath=$SHARED_DIR
+# You must set these 2 values. They are not in this file, so a value from another file stays:
+#   csx.nfsServer  the NFS share each new node mounts, e.g. 10.0.0.2:/share (a Filestore instance).
+#                  Empty mounts nothing, and a new node then cannot restore a checkpoint.
+#   csx.nfsPath    where the share is mounted on each node, e.g. /mnt/cedana-csx (required by the chart).
+config:
+  # A checkpoint in /tmp leaves with its node; CSX keeps it on the shared directory.
+  checkpointDir: "csx://"
+  # A node that joins later must get the build that made the checkpoints, so no branch builds.
+  # These are the pins of chart release 0.9.412. Set them to the release you run, and change them
+  # only together with the helper image below.
+  pluginsBuilds: release
+  pluginsCriuVersion: v4.3-cedana.00
+  pluginsContainerdRuntimeVersion: v0.8.9
+  pluginsGpuVersion: v0.8.12
+  pluginsStreamerVersion: v0.1.5
+
+daemonHelper:
+  image:
+    # Releases are published to cedana/cedana-helper; cedana/cedana-helper-test has branch builds.
+    repository: cedana/cedana-helper
+    tag: v0.9.412
+  # GPU nodes have the taint nvidia.com/gpu=present:NoSchedule. The helper, the health check and
+  # the uninstaller all take these tolerations.
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+
+csx:
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+
+# The engine prepull starts the image pull when a node joins, in parallel with the Cedana install.
+# It runs when dynamo.enabled (values-inference-box.yaml) is true and images is not empty: the chart
+# has no enginePrepull.enabled key. List the engine images of your profiles in images. Its default
+# tolerations already cover the GPU taint.
+enginePrepull:
+  # The default selects nodes with nvidia.com/gpu.product, which GPU feature discovery sets. GKE sets
+  # cloud.google.com/gke-accelerator instead (not confirmed). Set the accelerator of your GPU pool.
+  nodeSelector:
+    cloud.google.com/gke-accelerator: nvidia-l4
