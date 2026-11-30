@@ -331,11 +331,9 @@ spec:
                 fieldRef:
                   fieldPath: spec.nodeName
             {{- end }}
-            {{- if or $plugins.tag $plugins.digest }}
-            # install-plugins.sh runs chrooted on the node: the plugins volume's host path.
+            # Where the helper image's plugins (and config.pluginsImage's) are installed from, on the node.
             - name: CEDANA_PLUGINS_LOCAL_SEARCH_PATH
               value: /var/lib/cedana/plugins
-            {{- end }}
             - name: CEDANA_AWS_CREDENTIALS_MODE
               value: {{ include "cedana-helm.awsCredentialsMode" . | quote }}
             {{- if eq (include "cedana-helm.awsCredentialsMode" .) "static" }}
