@@ -71,3 +71,14 @@ enginePrepull:
     - key: nvidia.com/gpu
       operator: Exists
       effect: NoSchedule
+
+# Metrics are served for Prometheus on both pods (prometheus.io/* annotations): the spoke's on
+# :8080/metrics, Switchyard's on :4000/metrics.
+observability:
+  # OTLP collector for Switchyard's traces and metrics, e.g. http://otel-collector.monitoring:4318.
+  otlpEndpoint: ""
+  # URL the spoke posts governance events to as CloudEvents (decisions, policy, workload and key
+  # changes). Empty: they are only logged.
+  auditSink: ""
+  # USD per GPU-hour, for show-back.
+  gpuHourPrice: ""

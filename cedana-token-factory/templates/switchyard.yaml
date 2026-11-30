@@ -32,6 +32,10 @@ spec:
     matchLabels: {app: switchyard}
   template:
     metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "4000"
+        prometheus.io/path: /metrics
       labels:
         app: switchyard
         {{- include "cedana-token-factory.labels" . | nindent 8 }}
@@ -60,6 +64,16 @@ spec:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:
                 secretKeyRef: {name: tokenfactory-gateway, key: token}
+            {{- with .Values.observability.otlpEndpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ . | quote }}
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: otlp
+            - name: OTEL_SERVICE_NAME
+              value: switchyard
+            {{- end }}
             {{- range $name, $p := .Values.switchyard.providers }}
             {{- if $p.secret }}
             - name: PROVIDER_KEY_{{ $name | upper | replace "-" "_" }}

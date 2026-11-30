@@ -112,6 +112,9 @@ spec:
     metadata:
       annotations:
         checksum/agent-token: {{ .Values.agentToken | sha256sum | quote }} # restart on rotation
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
       labels:
         app: tokenfactory
         {{- include "cedana-token-factory.labels" . | nindent 8 }}
@@ -134,6 +137,12 @@ spec:
             - --namespace={{ .Release.Namespace }}
             {{- with .Values.switchyard.providers }}
             - --providers={{ keys . | sortAlpha | join "," }}
+            {{- end }}
+            {{- with .Values.observability.auditSink }}
+            - --audit-sink={{ . }}
+            {{- end }}
+            {{- with .Values.observability.gpuHourPrice }}
+            - --gpu-hour-price={{ . }}
             {{- end }}
           env:
             - name: TOKENFACTORY_GATEWAY_TOKEN
