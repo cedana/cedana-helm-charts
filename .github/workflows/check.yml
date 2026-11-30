@@ -48,4 +48,6 @@ jobs:
 
       - name: Check helm versions
         run: |
-          grep -qxF 'version: ${{ steps.version.outputs.VERSION }}' cedana-helm/Chart.yaml || (echo "update the version field in cedana-helm/Chart.yaml"; exit 1)
+          for c in cedana-helm cedana-token-factory; do
+            grep -qxF "version: ${{ steps.version.outputs.VERSION }}" $c/Chart.yaml || { echo "update the version field in $c/Chart.yaml"; exit 1; }
+          done

@@ -47,7 +47,8 @@ at the spoke. Install `cedana-token-factory` first: node setup looks up its spok
 Checkpoints go through CSX, so every GPU node needs the same shared directory (e.g. an NFS
 mount) at `$SHARED_DIR`; on a single node any local directory works. `$TOKEN` is your Cedana API
 key and `$CEDANA_URL` your Cedana URL: nodes present the key to the spoke, and the two log in to
-`registry.cedana.ai`, which serves the private images.
+`registry.cedana.ai`, which serves the private images. A released chart pins the plugins image;
+from main, set `config.pluginsImage.tag` to the tag of the cedana build the helper runs.
 
 ```bash
 helm install cedana-token-factory ./cedana-token-factory -n cedana-token-factory --create-namespace \
