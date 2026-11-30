@@ -86,7 +86,7 @@ Engine (GKE), whose flags the operator cannot set, so the node pools must follow
 | Shared directory | `config.checkpointDir` is `csx://`. The chart mounts the share `csx.nfsServer` at `csx.nfsPath` on each node | A checkpoint in `/tmp` leaves with its node |
 | Weights | The `weights` init container downloads the model on each new node | No change in the first version |
 | Engine image | The engine prepull runs (`dynamo.enabled` and `enginePrepull.images`) | The image pull starts when the node joins, in parallel with the Cedana install |
-| Versions | `daemonHelper.image.tag` and the `config.plugins*Version` values name fixed versions | A node that joins later gets the build that made the checkpoints |
+| Versions | `daemonHelper.image.tag` names a commit build of `main`. The `config.plugins*Version` values name the alpha branches the inference box runs, because alpha plugin builds are stored by branch only | A node that joins later gets the build that made the checkpoints. A plugin branch that moves can still break a restore |
 
 The autoscaler reads the node labels and taints of a node pool while the pool has 0 nodes, and a
 node label of the pool is on each new node from its start. The controller therefore syncs the ready

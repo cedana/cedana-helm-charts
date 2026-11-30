@@ -11,20 +11,21 @@
 config:
   # A checkpoint in /tmp leaves with its node; CSX keeps it on the shared directory.
   checkpointDir: "csx://"
-  # A node that joins later must get the build that made the checkpoints, so no branch builds.
-  # These are the pins of chart release 0.9.412. Set them to the release you run, and change them
-  # only together with the helper image below.
-  pluginsBuilds: release
-  pluginsCriuVersion: v4.3-cedana.00
-  pluginsContainerdRuntimeVersion: v0.8.9
-  pluginsGpuVersion: v0.8.12
-  pluginsStreamerVersion: v0.1.5
+  # A node that joins later must get the builds that made the checkpoints. These are the builds of
+  # main that values-inference-box.yaml runs. The helper image below is pinned by commit. Alpha
+  # plugin builds are stored by branch name only, so the plugins follow their branches until each
+  # build can be pinned by commit. Change them only together with the helper image.
+  pluginsBuilds: alpha
+  pluginsCriuVersion: criu-dev
+  pluginsContainerdRuntimeVersion: cedana
+  pluginsGpuVersion: main
+  pluginsStreamerVersion: main
 
 daemonHelper:
   image:
-    # Releases are published to cedana/cedana-helper; cedana/cedana-helper-test has branch builds.
-    repository: cedana/cedana-helper
-    tag: v0.9.412
+    # cedana main d5856808 (2026-11-25), the build that cedana-helper-test:main was on 2026-11-30.
+    repository: cedana/cedana-helper-test
+    tag: d5856808e3d5df7bf6d3090e2c94fbcaecf145d0
   # GPU nodes have the taint nvidia.com/gpu=present:NoSchedule. The helper, the health check and
   # the uninstaller all take these tolerations.
   tolerations:
