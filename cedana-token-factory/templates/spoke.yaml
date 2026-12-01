@@ -205,6 +205,10 @@ spec:
             - serve
             - --cluster-id={{ required "Please provide --set clusterId=<cedana-helm's config.clusterId>" .Values.clusterId }}
             - --namespace={{ .Release.Namespace }}
+            {{- with .Values.hub.url }}
+            - --hub-url={{ . }}
+            {{- end }}
+            - --gateway-public-url={{ .Values.switchyard.publicURL | default (printf "http://switchyard.%s.svc:%v" .Release.Namespace .Values.switchyard.service.port) }}
             - --auth={{ .Values.auth.mode }}
             - --metrics-secure={{ .Values.observability.metricsAuth }}
             - --isolate-models={{ .Values.isolateModels }}
@@ -225,6 +229,11 @@ spec:
             - name: TOKENFACTORY_AGENT_TOKEN
               valueFrom:
                 secretKeyRef: {name: tokenfactory-agent, key: token}
+            {{- with .Values.hub.tokenSecret }}
+            - name: TOKENFACTORY_HUB_TOKEN
+              valueFrom:
+                secretKeyRef: {name: {{ . }}, key: token}
+            {{- end }}
           ports:
             - name: health
               containerPort: 8081

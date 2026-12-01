@@ -30,7 +30,15 @@ spoke:
     limits: {memory: 256Mi}
 
 # Switchyard: the OpenAI-compatible gateway; it routes and wakes models from the spoke.
+# Cedana's hub, which shows this cluster beside your others: a snapshot every minute and hourly
+# usage, no prompts or responses. Off without a url.
+hub:
+  url: ""
+  tokenSecret: "" # Secret with key token, the cluster's credential at the hub
+
 switchyard:
+  # Where callers reach the gateway, shown in the catalog; the in-cluster service when unset.
+  publicURL: ""
   replicaCount: 2 # one replica made killing the gateway pod an 18 s outage
   image:
     repository: cedana/cedana-switchyard-test
