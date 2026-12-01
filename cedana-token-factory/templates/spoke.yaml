@@ -11,12 +11,12 @@ metadata:
   labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers"]
+    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   # The spoke applies its own CRDs at startup. Create can't be narrowed by name.
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
-    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai"]
+    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai"]
     verbs: ["get", "patch"]
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
@@ -55,7 +55,7 @@ metadata:
 rules:
   # The UI needs list on models across the cluster.
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "policies", "workloads", "providers"]
+    resources: ["models", "policies", "workloads", "providers", "rollouts"]
     verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -67,7 +67,7 @@ metadata:
     rbac.authorization.k8s.io/aggregate-to-edit: "true"
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "policies", "workloads"]
+    resources: ["models", "policies", "workloads", "rollouts"]
     verbs: ["create", "update", "patch", "delete"]
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["models/chat"]
