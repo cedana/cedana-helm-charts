@@ -2,7 +2,7 @@ apiVersion: v2
 name: cedana-token-factory
 description: Cedana Token Factory - the in-cluster spoke, the Switchyard gateway and the Dynamo platform
 type: application
-version: 0.1.0
+version: 0.9.413
 appVersion: main
 
 dependencies:
