@@ -124,3 +124,18 @@ observability:
   auditSink: ""
   # USD per GPU-hour, for show-back.
   gpuHourPrice: ""
+  # GPU utilization and memory per model come from a DCGM exporter. The spoke finds one the GPU
+  # Operator or NVIDIA's chart runs; enable this only on clusters without one.
+  dcgmExporter:
+    enabled: false
+    image:
+      repository: nvcr.io/nvidia/k8s/dcgm-exporter
+      tag: 4.5.2-4.8.1-ubuntu22.04
+      digest:
+      imagePullPolicy: IfNotPresent
+    nodeSelector: {}
+    tolerations:
+      - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
