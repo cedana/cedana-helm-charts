@@ -9,7 +9,13 @@ data:
 
     [token_factory]
     url = "http://tokenfactory.{{ .Release.Namespace }}.svc:8090"
+    {{- $envs := dict }}
     {{- range $name, $p := .Values.switchyard.providers }}
+    {{- $env := printf "PROVIDER_KEY_%s" ($name | upper | replace "-" "_") }}
+    {{- if hasKey $envs $env }}
+    {{- fail (printf "switchyard.providers %s and %s both map to env %s; rename one" (get $envs $env) $name $env) }}
+    {{- end }}
+    {{- $_ := set $envs $env $name }}
 
     [llm_clients.{{ $name }}]
     format = {{ $p.format | quote }}
