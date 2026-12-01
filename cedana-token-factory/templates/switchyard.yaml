@@ -40,6 +40,8 @@ spec:
         app: switchyard
         {{- include "cedana-token-factory.labels" . | nindent 8 }}
     spec:
+      # 30 s for in-flight requests to finish, then up to 10 s to send their usage to the spoke.
+      terminationGracePeriodSeconds: 45
       {{- include "cedana-token-factory.imagePullSecrets" . | nindent 6 }}
       {{- if gt (int .Values.switchyard.replicaCount) 1 }}
       # Replicas on different nodes, so losing one node never takes the gateway down.
