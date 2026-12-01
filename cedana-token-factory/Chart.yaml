@@ -3,7 +3,7 @@ name: cedana-token-factory
 description: Cedana Token Factory - the in-cluster spoke, the Switchyard gateway and the Dynamo platform
 type: application
 version: 0.9.413
-appVersion: main
+appVersion: 0.0.1
 
 dependencies:
   - name: dynamo-platform
