@@ -17,8 +17,8 @@ imagePullSecrets: []
 
 spoke:
   image:
-    repository: cedana/cedana-token-factory-test
-    tag: main
+    repository: cedana/cedana-token-factory
+    tag: v0.0.1
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
   # The SQLite file of usage rollups, decisions, starts and GPU history; every table has a retention.
@@ -33,8 +33,8 @@ spoke:
 switchyard:
   replicaCount: 2 # one replica made killing the gateway pod an 18 s outage
   image:
-    repository: cedana/cedana-switchyard-test
-    tag: main
+    repository: cedana/cedana-switchyard
+    tag: v0.3.1
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
   service:
