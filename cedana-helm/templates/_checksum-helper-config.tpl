@@ -24,6 +24,7 @@
   "gpuProfilingEnabled"
   "gpuComputeSanitizer"
   "gpuDirectIO"
+  "gpuKeepWarm"
   "gpuDirectIOBtrfsNocow"
   "gpuMemRingBufSize"
   "pluginsBuilds"
