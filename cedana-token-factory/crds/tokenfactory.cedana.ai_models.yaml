@@ -65,6 +65,7 @@ spec:
                 enum:
                 - sglang
                 - vllm
+                - singlomers
                 type: string
               engineArgs:
                 description: Appended after the generated engine flags.
@@ -223,7 +224,12 @@ spec:
             type: object
             x-kubernetes-validations:
             - message: pd is supported with the sglang engine
-              rule: '!self.pd || self.engine == ''sglang'''
+              rule: '!has(self.pd) || !self.pd || self.engine == ''sglang'''
+            - message: a singlomers image needs a digest
+              rule: self.engine != 'singlomers' || !has(self.image) || self.image.contains('@sha256:')
+            - message: 'engine cannot change to singlomers or from it: delete the
+                Model and create it again'
+              rule: (self.engine == 'singlomers') == (oldSelf.engine == 'singlomers')
           status:
             properties:
               checkpointName:
