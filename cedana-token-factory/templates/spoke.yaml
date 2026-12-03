@@ -134,6 +134,9 @@ spec:
             {{- with .Values.spoke.singlomers.image }}
             - --singlomers-image={{ . }}
             {{- end }}
+            {{- if .Values.spoke.gpuPoolGrows }}
+            - --gpu-pool-grows
+            {{- end }}
           env:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:

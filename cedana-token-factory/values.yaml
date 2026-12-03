@@ -25,6 +25,10 @@ spoke:
   # singlomers Model sets spec.image.
   singlomers:
     image:
+  # Set true when a node autoscaler adds GPU nodes, e.g. a GPU node pool with a minimum of 0: the
+  # spoke then scales a model up when no node has a free GPU, and its pod waits for a new node.
+  # Leave false on fixed nodes, where such a model shows the state denied.
+  gpuPoolGrows: false
   # The SQLite file of usage rollups, decisions, starts and GPU history; every table has a retention.
   storage:
     size: 1Gi

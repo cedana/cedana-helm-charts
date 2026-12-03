@@ -1,0 +1,12 @@
+# A GPU node pool that scales to 0 nodes, on top of the defaults. Use it with
+# cedana-helm/values-token-factory-scale-to-zero.yaml, and see "Scale to Zero on a Token Factory
+# cluster" in the README for the contract the node pools must follow.
+spoke:
+  # A wake with no free GPU adds the replica; its pod is Pending until the autoscaler adds a node.
+  gpuPoolGrows: true
+
+enginePrepull:
+  # The default selects nodes with nvidia.com/gpu.product, which GPU feature discovery sets. GKE
+  # sets cloud.google.com/gke-accelerator instead (not confirmed). Set the accelerator of your pool.
+  nodeSelector:
+    cloud.google.com/gke-accelerator: nvidia-l4
