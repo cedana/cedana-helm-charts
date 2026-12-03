@@ -125,7 +125,8 @@ spec:
 ```
 
 Helm installs `crds/` only on the first install of a chart: before an upgrade, run
-`kubectl apply --server-side -f cedana-token-factory/crds/`. GKE is expected to add the taint
+`kubectl apply --server-side --force-conflicts -f cedana-token-factory/crds/`. Helm owns the CRDs it
+installed, so without `--force-conflicts` the apply is refused; Helm never changes them again. GKE is expected to add the taint
 `nvidia.com/gpu=present:NoSchedule` to the GPU node pool itself; if it does not, add
 `--node-taints nvidia.com/gpu=present:NoSchedule`. On a regional cluster `--min-nodes` counts per zone.
 
