@@ -84,6 +84,10 @@ rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["workloads/keys"]
     verbs: ["create", "delete"]
+  # Captured prompts and responses; each read is an audit event.
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["traces"]
+    verbs: ["get"]
 ---
 # For Prometheus' service account, when the spoke's metrics need a token.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -222,6 +226,7 @@ spec:
             {{- with .Values.observability.gpuHourPrice }}
             - --gpu-hour-price={{ . }}
             {{- end }}
+            - --capture-retention-days={{ .Values.capture.retentionDays }}
           env:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:
