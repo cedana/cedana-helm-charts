@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build chart dependencies
-        run: helm dependency build ${{ matrix.chart }}
+        run: helm dependency update ${{ matrix.chart }} # update: build needs every repository added first
 
       - name: Write release version
         id: version
