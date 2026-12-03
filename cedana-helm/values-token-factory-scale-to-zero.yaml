@@ -1,0 +1,55 @@
+# A GPU node pool that scales to 0 nodes on a Token Factory cluster, on top of values-token-factory.yaml.
+# The node pools must follow "Scale to Zero on a Token Factory cluster" in the README.
+#   helm upgrade --install cedana ./cedana-helm -n cedana-system --create-namespace \
+#     -f cedana-helm/values-token-factory.yaml -f cedana-helm/values-token-factory-scale-to-zero.yaml \
+#     --set config.authToken=$TOKEN --set config.clusterId=$CLUSTER_ID --set config.url=$CEDANA_URL \
+#     --set csx.nfsServer=$NFS_SHARE --set csx.nfsPath=$SHARED_DIR
+# You must set these 2 values. They are not in this file, so a value from another file stays:
+#   csx.nfsServer  the NFS share each new node mounts, e.g. 10.0.0.2:/share (a Filestore instance).
+#                  Empty mounts nothing, and a new node then cannot restore a checkpoint.
+#   csx.nfsPath    where the share is mounted on each node, e.g. /mnt/cedana-csx.
+config:
+  # A node that joins later must get the builds that made the checkpoints, so every image and
+  # plugin is pinned: these are the pins of release v0.9.413. Change them only together.
+  pluginsBuilds: release
+  pluginsCriuVersion: v4.3-cedana.01
+  pluginsContainerdRuntimeVersion: v0.8.10
+  pluginsGpuVersion: v0.8.13
+  pluginsStreamerVersion: v0.1.6
+  pluginsImage:
+    repository: cedana/cedana-plugins
+    tag: v0.9.413
+
+daemonHelper:
+  image:
+    repository: cedana/cedana-helper
+    tag: v0.9.413
+  # GPU nodes have the taint nvidia.com/gpu=present:NoSchedule. The helper, the health check and
+  # the uninstaller all take these tolerations.
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+
+controllerManager:
+  manager:
+    image:
+      # Release v0.7.9 with the sync of the ready label when a node joins, which no controller
+      # release has yet: a build of cedana-controller feat/scale-to-zero (a072e582). Put the
+      # release here once a release has that sync.
+      repository: cedana/cedana-controller-test
+      tag: a072e582b48402473b9daf4786fb7ca29c6a9f8d
+
+dynamoWatcher:
+  image:
+    repository: cedana/cedana-dynamo-watcher
+    tag: v0.7.9
+
+csx:
+  image:
+    repository: cedana/cedana-csx
+    tag: v0.2.4
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule

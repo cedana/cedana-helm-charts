@@ -64,6 +64,72 @@ On k3s add `-f cedana-helm/values-k3s.yaml` to cedana-helm and
 `--set switchyard.service.type=NodePort --set switchyard.service.nodePort=30400` to
 cedana-token-factory; the gateway then listens on `http://<node IP>:30400`.
 
+### Scale to Zero on a Token Factory cluster
+
+`cedana-token-factory/values-scale-to-zero.yaml` and
+`cedana-helm/values-token-factory-scale-to-zero.yaml` set a Token Factory cluster up for a GPU node
+pool that scales to 0 nodes. They are written for the cluster autoscaler of Google Kubernetes
+Engine (GKE), whose flags the operator cannot set, so the node pools must follow this contract.
+A model parks after `park.after` of its Policy with no requests, the autoscaler then removes the
+empty node, and a request for the parked model wakes it on a new node.
+
+> The Google Cloud statements in this section are not yet confirmed against Google's
+> documentation, and none of the commands in it were run.
+
+| Item | Rule | Why |
+|------|------|-----|
+| Pool size | The GPU node pool has autoscaling with a minimum of 0. The system node pool has a minimum of 1 | The spoke, Switchyard, the controller and Dynamo run with no model |
+| Pool taint | Each GPU node has the taint `nvidia.com/gpu=present:NoSchedule`. Each Model has the toleration in `spec.tolerations` | Only DaemonSet pods and model pods go to a GPU node, so an idle node is empty |
+| Ready label | The GPU node pool has the node label `cedana.ai/ready=true`. The controller removes the label from a new node until Cedana is ready on it | The autoscaler then knows that a new node can take a pod of runtime class `cedana`, and the gate of the label stays |
+| GPU label | GKE sets the label `cloud.google.com/gke-accelerator` on each GPU node. The operator sets nothing | Without it the autoscaler can add nodes more than 1 time for one pod |
+| One GPU type | A GPU node pool has one machine type and one accelerator type. A Model selects its pool with `spec.nodeSelector` | A checkpoint restores on the GPU model and the driver that made it |
+| Spoke flag | `spoke.gpuPoolGrows` is true | Without it the spoke denies a wake when no node has a free GPU, and no node is added |
+| Hold time | `wake.timeout` of the Policy is longer than a wake from 0 nodes, and the idle timeout of a load balancer in front of Switchyard is longer than that | Switchyard holds a request until the model is ready, or answers `503` with `Retry-After` |
+| Shared directory | `config.checkpointDir` is `csx://`. The chart mounts the share `csx.nfsServer` at `csx.nfsPath` on each node | A checkpoint on a node's disk leaves with its node |
+| Weights | An SGLang or vLLM model downloads its weights on each new node, or reads them from `spec.weightsClaim`. A singlomers image holds them | No change for scale to zero |
+| Engine image | `enginePrepull.images` of `cedana-token-factory` lists the engine images, and its node selector names the accelerator label | The image pull starts when the node joins, in parallel with the Cedana install |
+| Versions | The values file pins the helper, the plugins, the watcher and csx to 1 release, and the controller to a build with the ready-label sync | A node that joins later gets the build that made the checkpoints |
+
+The values file pins the controller to a build of release v0.7.9 with the ready-label sync, since
+no release has that sync yet. Every Cedana DaemonSet in it tolerates the GPU taint.
+
+```bash
+# GPU node pool: autoscaling from 0, the ready label, one accelerator type
+gcloud container node-pools create gpu-pool \
+  --cluster "$CLUSTER" --location "$LOCATION" \
+  --machine-type g2-standard-12 \
+  --accelerator type=nvidia-l4,count=1,gpu-driver-version=default \
+  --enable-autoscaling --min-nodes 0 --max-nodes 4 \
+  --node-labels cedana.ai/ready=true
+
+helm upgrade --install cedana-token-factory ./cedana-token-factory -n cedana-token-factory --create-namespace \
+  -f cedana-token-factory/values-scale-to-zero.yaml \
+  --set clusterId=$CLUSTER_ID --set agentToken=$TOKEN --set url=$CEDANA_URL
+
+helm upgrade --install cedana ./cedana-helm -n cedana-system --create-namespace \
+  -f cedana-helm/values-token-factory.yaml -f cedana-helm/values-token-factory-scale-to-zero.yaml \
+  --set config.authToken=$TOKEN --set config.clusterId=$CLUSTER_ID --set config.url=$CEDANA_URL \
+  --set csx.nfsServer=$NFS_SHARE --set csx.nfsPath=$SHARED_DIR
+```
+
+A Policy for the models of the pool, with a hold longer than a wake on a new node:
+
+```yaml
+apiVersion: tokenfactory.cedana.ai/v1alpha1
+kind: Policy
+metadata: {name: gpu-pool, namespace: cedana-inference}
+spec:
+  scale: {replicas: {min: 0, max: 1}}
+  wake: {timeout: 15m}
+  park: {after: 10m}
+```
+
+Helm installs `crds/` only on the first install of a chart: before an upgrade, run
+`kubectl apply --server-side --force-conflicts -f cedana-token-factory/crds/`. Helm owns the CRDs it
+installed, so without `--force-conflicts` the apply is refused; Helm never changes them again. GKE is expected to add the taint
+`nvidia.com/gpu=present:NoSchedule` to the GPU node pool itself; if it does not, add
+`--node-taints nvidia.com/gpu=present:NoSchedule`. On a regional cluster `--min-nodes` counts per zone.
+
 ### Configuration Options
 
 #### CRIU Device Plugins
