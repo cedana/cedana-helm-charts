@@ -30,7 +30,15 @@ spoke:
     limits: {memory: 256Mi}
 
 # Switchyard: the OpenAI-compatible gateway; it routes and wakes models from the spoke.
+# Cedana's hub, which shows this cluster beside your others: a snapshot every minute and hourly
+# usage, no prompts or responses. Off without a url.
+hub:
+  url: ""
+  tokenSecret: "" # Secret with key token, the cluster's credential at the hub
+
 switchyard:
+  # Where callers reach the gateway, shown in the catalog; the in-cluster service when unset.
+  publicURL: ""
   replicaCount: 2 # one replica made killing the gateway pod an 18 s outage
   image:
     repository: cedana/cedana-switchyard-test
@@ -44,6 +52,11 @@ switchyard:
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {memory: 512Mi}
+  # Outside providers a Route can send requests to, by name. format: openai_chat,
+  # openai_responses or anthropic_messages. Keys come from an existing Secret.
+  providers: {}
+  #  openai: {format: openai_chat, baseURL: https://api.openai.com/v1, secret: {name: provider-keys, key: openai}}
+  #  anthropic: {format: anthropic_messages, baseURL: https://api.anthropic.com/v1, secret: {name: provider-keys, key: anthropic}}
 
 # Subchart: NVIDIA Dynamo platform (operator; it applies the nvidia.com CRDs itself at start).
 # 1.6.x discovers workers through the Kubernetes API and uses TCP/ZMQ planes, so neither NATS
@@ -66,3 +79,71 @@ enginePrepull:
     - key: nvidia.com/gpu
       operator: Exists
       effect: NoSchedule
+
+# Metrics are served for Prometheus on both pods (prometheus.io/* annotations): the spoke's on
+# :8080/metrics, Switchyard's on :4000/metrics.
+# Who may use the UI and API. kubernetes: callers sign in with a Kubernetes token (a service
+# account's, or the cluster's OIDC or cloud IAM token) and RBAC on tokenfactory.cedana.ai decides
+# what they may do; see the tokenfactory-viewer/editor/admin ClusterRoles. none: anyone who can
+# reach the Service.
+auth:
+  mode: kubernetes
+  # Single sign-on for the UI: an oauth2-proxy sidecar signs users in with the OIDC issuer the
+  # API server already trusts (Keycloak, Dex, ADFS, Azure AD...) and passes each user's ID token
+  # to the spoke, which checks it like any Kubernetes token. Users reach the UI through the
+  # Service's `ui` port (4180); the API keeps taking bearer tokens on 8090.
+  # The API server must accept tokens issued to clientID: use the client it is configured with,
+  # or add clientID to its audiences. Usernames and groups then carry its OIDC prefixes in RBAC.
+  sso:
+    enabled: false
+    issuerURL: ""
+    clientID: ""
+    # A Secret you create in this namespace with key client-secret.
+    clientSecretName: ""
+    # Where users reach the UI, e.g. https://tokenfactory.example.com.
+    url: ""
+    scopes: openid email profile
+    # How often the session's ID token is refreshed; keep it under the issuer's token lifetime.
+    cookieRefresh: 2m
+    # A ConfigMap with ca.crt, for an issuer signed by a private CA.
+    caConfigMap: ""
+    extraArgs: []
+    image:
+      repository: quay.io/oauth2-proxy/oauth2-proxy
+      tag: v7.7.1
+      digest:
+      imagePullPolicy: IfNotPresent
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}
+
+# A NetworkPolicy per model admits only Switchyard to its frontend, so callers can't skip the
+# gateway's checks. Needs a CNI that enforces NetworkPolicy.
+isolateModels: true
+
+observability:
+  # Serve the spoke's /metrics over HTTPS to callers whose token may get /metrics (bind
+  # tokenfactory-metrics-reader to Prometheus' service account).
+  metricsAuth: true
+  # OTLP collector for Switchyard's traces and metrics, e.g. http://otel-collector.monitoring:4318.
+  otlpEndpoint: ""
+  # URL the spoke posts governance events to as CloudEvents (decisions, policy, workload and key
+  # changes). Empty: they are only logged.
+  auditSink: ""
+  # USD per GPU-hour, for show-back.
+  gpuHourPrice: ""
+  # GPU utilization and memory per model come from a DCGM exporter. The spoke finds one the GPU
+  # Operator or NVIDIA's chart runs; enable this only on clusters without one.
+  dcgmExporter:
+    enabled: false
+    image:
+      repository: nvcr.io/nvidia/k8s/dcgm-exporter
+      tag: 4.5.2-4.8.1-ubuntu22.04
+      digest:
+      imagePullPolicy: IfNotPresent
+    nodeSelector: {}
+    tolerations:
+      - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}

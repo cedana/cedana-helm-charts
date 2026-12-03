@@ -5,10 +5,12 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
-{{- /* (list $ .Values.x.image): served through imageRegistry, Docker Hub when empty. */}}
+{{- /* (list $ .Values.x.image): a repository naming its registry (quay.io/..., nvcr.io/...) is
+pulled from it; others through imageRegistry, Docker Hub when empty. */}}
 {{- define "cedana-token-factory.image" -}}
 {{- $root := index . 0 }}{{- $img := index . 1 -}}
-{{- $repo := $img.repository }}{{- with $root.Values.imageRegistry }}{{ $repo = printf "%s/%s" . $repo }}{{ end -}}
+{{- $repo := $img.repository -}}
+{{- if not (contains "." (first (splitList "/" $repo))) }}{{ with $root.Values.imageRegistry }}{{ $repo = printf "%s/%s" . $repo }}{{ end }}{{ end -}}
 {{- if $img.digest }}{{ $repo }}@{{ $img.digest }}{{ else }}{{ $repo }}:{{ $img.tag }}{{ end }}
 {{- end }}
 
