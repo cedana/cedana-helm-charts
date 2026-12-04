@@ -55,6 +55,7 @@ config:
   checkpointAsync: false
 
   gpuPoolSize: 0 # Number of GPU controllers to keep warm. Improves GPU workload startup/restore time but uses more memory.
+  gpuKeepWarm: false # Keep one process holding the CUDA driver initialized, which takes seconds off every GPU restore on multi-GPU nodes. The NVIDIA kernel modules cannot be unloaded while the Cedana daemon runs with this on.
   gpuShmSize: "8589934592" # 8 GiB. Enough for most workloads. Reduce if memory constrained or running small workloads only.
   gpuRestoreNic: "auto" # How restored UCX contexts pick their RDMA NIC. Options: "auto" (closest to the GPU), "mapping" (VLLM_GPU_NIC_PCIE_MAPPING), "off" (as checkpointed).
   gpuDedupEnabled: true # Enable deduplication for GPU checkpoints to reduce checkpoint size.
