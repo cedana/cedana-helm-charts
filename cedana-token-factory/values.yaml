@@ -22,8 +22,9 @@ spoke:
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
   # The SQLite file of usage rollups, decisions, starts and GPU history; every table has a retention.
+  # When notebooks.enabled is true and size is unset, defaults to 20Gi for .ipynb and journal files.
   storage:
-    size: 1Gi
+    size: ""
     storageClassName:
   resources:
     requests: {cpu: 50m, memory: 64Mi}
@@ -144,6 +145,29 @@ observability:
     nodeSelector: {}
     tolerations:
       - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      - {key: cedana.ai/gpu-pool, operator: Exists, effect: NoSchedule}
     resources:
       requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+
+# In-cluster notebooks hosted on Token Factory (decoupled from cedana-propagator).
+notebooks:
+  enabled: false
+  namespace: cedana-notebooks
+  workspaceStorageClass: ""
+  nodeSelector: {}
+  gateway:
+    replicaCount: 1
+    publicUrl: ""
+    allowedOrigin: ""
+    service:
+      type: ClusterIP
+      port: 8088
+    ingress:
+      enabled: false
+      className: ""
+      host: ""
+      tls: []
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
       limits: {memory: 512Mi}

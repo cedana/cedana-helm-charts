@@ -11,12 +11,12 @@ metadata:
   labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status"]
+    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status", "notebooks", "notebooks/status", "scavengers", "scavengers/status", "notebookpolicies"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   # The spoke applies its own CRDs at startup. Create can't be narrowed by name.
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
-    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai"]
+    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai", "notebooks.tokenfactory.cedana.ai", "scavengers.tokenfactory.cedana.ai", "notebookpolicies.tokenfactory.cedana.ai"]
     verbs: ["get", "patch"]
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
@@ -25,6 +25,14 @@ rules:
   - apiGroups: [""]
     resources: ["nodes", "pods"]
     verbs: ["get", "list", "watch"]
+  {{- if .Values.notebooks.enabled }}
+  - apiGroups: [""]
+    resources: ["pods", "secrets", "persistentvolumeclaims"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  {{- end }}
   - apiGroups: ["nvidia.com"]
     resources: ["dynamographdeployments"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
@@ -55,7 +63,7 @@ metadata:
 rules:
   # The UI needs list on models across the cluster.
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "policies", "workloads", "providers", "rollouts"]
+    resources: ["models", "policies", "workloads", "providers", "rollouts", "notebooks", "scavengers", "notebookpolicies"]
     verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -67,7 +75,7 @@ metadata:
     rbac.authorization.k8s.io/aggregate-to-edit: "true"
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "policies", "workloads", "rollouts"]
+    resources: ["models", "policies", "workloads", "rollouts", "notebooks", "scavengers"]
     verbs: ["create", "update", "patch", "delete"]
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["models/chat"]
@@ -158,7 +166,7 @@ spec:
   storageClassName: {{ . }}
   {{- end }}
   resources:
-    requests: {storage: {{ .Values.spoke.storage.size }}}
+    requests: {storage: {{ .Values.spoke.storage.size | default (ternary "20Gi" "1Gi" .Values.notebooks.enabled) }}}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -209,6 +217,18 @@ spec:
             - --hub-url={{ . }}
             {{- end }}
             - --gateway-public-url={{ .Values.switchyard.publicURL | default (printf "http://switchyard.%s.svc:%v" .Release.Namespace .Values.switchyard.service.port) }}
+            {{- if .Values.notebooks.enabled }}
+            {{- with .Values.notebooks.gateway.publicUrl }}
+            - --notebook-gateway-public-url={{ . }}
+            {{- else }}
+            {{- if .Values.notebooks.gateway.ingress.host }}
+            - --notebook-gateway-public-url=https://{{ .Values.notebooks.gateway.ingress.host }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.notebooks.workspaceStorageClass }}
+            - --notebooks-workspace-storage-class={{ . }}
+            {{- end }}
+            {{- end }}
             - --auth={{ .Values.auth.mode }}
             - --metrics-secure={{ .Values.observability.metricsAuth }}
             - --isolate-models={{ .Values.isolateModels }}

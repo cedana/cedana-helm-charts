@@ -1,0 +1,104 @@
+{{- if .Values.notebooks.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.notebooks.namespace | default "cedana-notebooks" }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notebook-gateway
+  labels:
+    app.kubernetes.io/component: notebook-gateway
+    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.notebooks.gateway.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: notebook-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: notebook-gateway
+        {{- include "cedana-token-factory.labels" . | nindent 8 }}
+    spec:
+      {{- include "cedana-token-factory.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: notebook-gateway
+          image: {{ include "cedana-token-factory.image" (list $ .Values.spoke.image) }}
+          imagePullPolicy: {{ .Values.spoke.image.imagePullPolicy }}
+          command: ["/notebook-gateway"]
+          args:
+            - --listen-addr=:{{ .Values.notebooks.gateway.service.port | default 8088 }}
+            - --spoke-url=http://tokenfactory.{{ .Release.Namespace }}.svc:8090
+            {{- with .Values.notebooks.gateway.allowedOrigin }}
+            - --allowed-origin={{ . }}
+            {{- end }}
+          env:
+            - name: TOKENFACTORY_GATEWAY_TOKEN
+              valueFrom:
+                secretKeyRef: {name: tokenfactory-gateway, key: token}
+          ports:
+            - name: http
+              containerPort: {{ .Values.notebooks.gateway.service.port | default 8088 }}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources: {{- toYaml .Values.notebooks.gateway.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notebook-gateway
+  labels:
+    app.kubernetes.io/component: notebook-gateway
+    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.notebooks.gateway.service.type | default "ClusterIP" }}
+  selector:
+    app.kubernetes.io/component: notebook-gateway
+  ports:
+    - name: http
+      port: {{ .Values.notebooks.gateway.service.port | default 8088 }}
+      targetPort: http
+{{- if or .Values.notebooks.gateway.ingress.enabled .Values.notebooks.gateway.ingress.host }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: notebook-gateway
+  labels:
+    app.kubernetes.io/component: notebook-gateway
+    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  {{- with .Values.notebooks.gateway.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.notebooks.gateway.ingress.tls }}
+  tls: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.notebooks.gateway.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: notebook-gateway
+                port:
+                  number: {{ .Values.notebooks.gateway.service.port | default 8088 }}
+{{- end }}
+{{- end }}

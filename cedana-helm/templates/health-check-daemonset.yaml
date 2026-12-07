@@ -36,9 +36,12 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.daemonHelper.tolerations }}
       tolerations:
-        {{- toYaml . | nindent 8 }}
+      - key: cedana.ai/gpu-pool
+        operator: Exists
+        effect: NoSchedule
+      {{- with .Values.daemonHelper.tolerations }}
+        {{- toYaml . | nindent 6 }}
       {{- end }}
       {{- with .Values.daemonHelper.nodeSelector }}
       nodeSelector:

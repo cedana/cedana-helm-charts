@@ -41,6 +41,9 @@ spec:
       - key: cedana.ai/not-ready
         operator: Exists
         effect: NoSchedule
+      - key: cedana.ai/gpu-pool
+        operator: Exists
+        effect: NoSchedule
       {{- with .Values.daemonHelper.tolerations }}
         {{- toYaml . | nindent 6 }}
       {{- end }}
