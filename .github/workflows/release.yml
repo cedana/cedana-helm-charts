@@ -72,7 +72,13 @@ jobs:
           done)
           images="$images cedana/cedana-propagator:v$(yq -r .appVersion cedana-helm/Chart.yaml)"
           for image in $images; do
-            if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            # A released chart pins release images: no -test repository, no branch tag
+            repository=${image%:*}
+            tag=${image##*:}
+            if [[ "$repository" == *-test || "$tag" != v* ]]; then
+              echo "::error::$image isn't a release image"
+              fail=1
+            elif docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
               echo "Found $image"
             else
               echo "::error::$image doesn't exist"
