@@ -34,6 +34,7 @@ data:
   gpu-profiling-enabled: "{{ .Values.config.gpuProfilingEnabled }}"
   gpu-compute-sanitizer: "{{ .Values.config.gpuComputeSanitizer }}"
   gpu-direct-io: "{{ .Values.config.gpuDirectIO }}"
+  gpu-keep-warm: "{{ .Values.config.gpuKeepWarm }}"
   gpu-direct-io-btrfs-nocow: "{{ .Values.config.gpuDirectIOBtrfsNocow }}"
   gpu-mem-ring-buf-size: "{{ .Values.config.gpuMemRingBufSize }}"
   # Token Factory's helper URL is the spoke, which serves no plugins: they come from config.pluginsImage.

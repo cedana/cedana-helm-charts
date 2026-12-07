@@ -251,6 +251,12 @@ spec:
                   name: {{ template "cedana-helm.configMapName" . }}
                   key: gpu-direct-io
                   optional: true
+            - name: CEDANA_GPU_KEEP_WARM
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ template "cedana-helm.configMapName" . }}
+                  key: gpu-keep-warm
+                  optional: true
             - name: CEDANA_GPU_DIRECT_IO_BTRFS_NOCOW
               valueFrom:
                 configMapKeyRef:

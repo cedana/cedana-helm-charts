@@ -10,6 +10,8 @@ tokenFactory:
 
 config:
   gpuDedupEnabled: true
+  # A woken model's restore should not pay the CUDA driver's first-use cost.
+  gpuKeepWarm: true
   # Cluster metrics ship to the hosted propagator.
   metrics: false
   # Checkpoints go through CSX so any node can restore them.
