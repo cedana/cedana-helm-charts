@@ -1,0 +1,58 @@
+{{- with .Values.observability.dcgmExporter }}{{ if .enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: tokenfactory-dcgm-exporter
+  labels: {{- include "cedana-token-factory.labels" $ | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dcgm-exporter
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "cedana-token-factory.labels" $ | nindent 8 }}
+        app.kubernetes.io/name: dcgm-exporter
+    spec:
+      {{- include "cedana-token-factory.imagePullSecrets" $ | nindent 6 }}
+      {{- with .nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # GPU nodes, as NVIDIA's feature discovery labels them.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions: [{key: nvidia.com/gpu.present, operator: In, values: ["true"]}]
+              - matchExpressions: [{key: nvidia.com/gpu.count, operator: Exists}]
+      {{- with .tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: dcgm-exporter
+          image: {{ include "cedana-token-factory.image" (list $ .image) }}
+          imagePullPolicy: {{ .image.imagePullPolicy }}
+          env:
+            # Every GPU on the node, without requesting any from the device plugin.
+            - {name: NVIDIA_VISIBLE_DEVICES, value: all}
+            - {name: NVIDIA_DRIVER_CAPABILITIES, value: "utility,compute"}
+            # Labels each GPU with the pod holding it.
+            - {name: DCGM_EXPORTER_KUBERNETES, value: "true"}
+            - {name: DCGM_EXPORTER_LISTEN, value: ":9400"}
+            - name: NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+          ports:
+            - {name: metrics, containerPort: 9400}
+          securityContext:
+            capabilities: {add: [SYS_ADMIN]}
+          readinessProbe:
+            httpGet: {path: /health, port: 9400}
+            initialDelaySeconds: 10
+          resources: {{- toYaml .resources | nindent 12 }}
+          volumeMounts:
+            - {name: pod-resources, mountPath: /var/lib/kubelet/pod-resources, readOnly: true}
+      volumes:
+        - name: pod-resources
+          hostPath: {path: /var/lib/kubelet/pod-resources}
+{{- end }}{{ end }}
