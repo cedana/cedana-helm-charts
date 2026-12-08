@@ -106,8 +106,7 @@ spec:
                 - message: set after or never, not both
                   rule: '!(has(self.after) && has(self.never) && self.never)'
                 - message: park.after must be a duration like 90s, 5m or 1h30m
-                  rule: '!has(self.after) || (self.after.matches(''^(0|([0-9]+([.][0-9]+)?(ns|us|µs|ms|s|m|h))+)$'')
-                    && duration(self.after) >= duration(''0s''))'
+                  rule: '!has(self.after) || self.after.matches(''^(0|([0-9]+([.][0-9]+)?(ns|us|µs|ms|s|m|h))+)$'')'
               scale:
                 properties:
                   perReplica:
@@ -133,27 +132,13 @@ spec:
                   rule: '!has(self.replicas) || !has(self.replicas.min) || !has(self.replicas.max)
                     || self.replicas.min <= self.replicas.max'
               wake:
-                description: |-
-                  As for park.after, a string the spoke can't decode would stop its policy watch. 0 is refused too:
-                  an unset timeout leaves the gateway's own.
                 properties:
                   queue:
-                    description: Requests each gateway replica holds while the model
-                      wakes; more are refused.
+                    description: Requests held while the model wakes; more are refused.
                     format: int32
                     minimum: 0
                     type: integer
-                  timeout:
-                    description: |-
-                      How long a gateway holds a request while the model wakes, as a Go duration (180s, 15m).
-                      Unset uses the gateway's own hold time.
-                    type: string
                 type: object
-                x-kubernetes-validations:
-                - message: wake.timeout must be a duration of 1s or more, like 180s
-                    or 15m
-                  rule: '!has(self.timeout) || (self.timeout.matches(''^([0-9]+([.][0-9]+)?(ns|us|µs|ms|s|m|h))+$'')
-                    && duration(self.timeout) >= duration(''1s''))'
             type: object
           status:
             properties:

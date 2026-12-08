@@ -25,11 +25,6 @@ spec:
       serviceAccountName: {{ include "cedana-helm.fullname" . }}-uninstaller-sa
       hostPID: true
       hostIPC: true
-      {{- with .Values.daemonHelper.tolerations }}
-      # Cleans up every node the helper ran on, so it tolerates what the helper tolerates.
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
       initContainers:
         - name: uninstaller
           image: {{ include "cedana-helm.image" (list $ .Values.daemonHelper.image) }}

@@ -309,13 +309,6 @@ csx:
   logLevel: info
   # Path to Dir inside a NFS where CSX can store persistent checkpoints on the cluster.
   nfsPath:
-  # NFS share to mount at nfsPath on each node, e.g. 10.0.0.2:/share (a Google Cloud Filestore
-  # instance). An init container of the CSX pod runs the node's own mount in the node's mount
-  # namespace; if nfsPath is already a mount point it does nothing. The node must provide an NFS
-  # client (the nfs kernel module and mount.nfs, from nfs-common or nfs-utils), plus mount,
-  # mountpoint and mkdir, and nfsPath must be a path it can create.
-  # Empty = mount nothing; nfsPath must then already be a shared directory on each node (default).
-  nfsServer:
   # Percentage of system RAM CSX can use to cache checkpoints (0-100).
   # CSX creates a tmpfs of this size at memoryCachePath. Set to 0 to disable the memory cache.
   memoryCachePercent: 25

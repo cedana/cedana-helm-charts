@@ -46,36 +46,6 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.csx.nfsServer }}
-      initContainers:
-        # Mounts the share at csx.nfsPath in the host's mount namespace, where csx runs, so the mount
-        # outlives the pod; a path that is already a mount point is left as is.
-        - name: nfs-mount
-          image: {{ include "cedana-helm.image" (list $ $.Values.csx.image) }}
-          imagePullPolicy: {{ $.Values.csx.image.imagePullPolicy }}
-          securityContext:
-            privileged: true
-          command: ["/bin/bash", "-c"]
-          args:
-            - |
-              set -euo pipefail
-              host() { nsenter --target 1 --mount -- "$@"; }
-              if host mountpoint -q "$NFS_PATH"; then
-                echo "$NFS_PATH is already a mount point"
-                exit 0
-              fi
-              host mkdir -p "$NFS_PATH"
-              host mount -t nfs "$NFS_SERVER" "$NFS_PATH"
-              echo "Mounted $NFS_SERVER at $NFS_PATH"
-          env:
-            - name: NFS_SERVER
-              value: {{ . | quote }}
-            - name: NFS_PATH
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ include "cedana-helm.csxConfigMapName" $ }}
-                  key: csx-nfs-path
-      {{- end }}
       containers:
         - name: csx
           image: {{ include "cedana-helm.image" (list $ .Values.csx.image) }}
