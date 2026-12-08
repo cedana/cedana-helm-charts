@@ -355,7 +355,9 @@ csx:
   # Copy and move files larger than 1 MiB with direct IO (O_DIRECT), bypassing the page cache.
   # CSX falls back to buffered IO where direct IO is not possible.
   directIO: true
-  # Size, in MiB, of a single direct IO buffer. Must be at least 1.
+  # Size, in MiB, of a single IO buffer. Must be at least 1.
+  # With p2p enabled this is also the size of the chunks nodes send each other,
+  # so it must be the same on every node.
   directIOBufSize: 64
   # Total number of direct IO buffers CSX can allocate. Must be at least 2.
   # Every file being copied uses a pair of buffers; further copies wait for a pair to be freed.
@@ -365,6 +367,20 @@ csx:
   # as soon as the read opens, alongside it, instead of waiting for the read to close.
   # The checkpoint is cached sooner, at the cost of the copy sharing IO with the read.
   eagerCache: true
+  # Peer to peer transfers: a node that does not have a checkpoint cached fetches it
+  # straight from a node that does, over UCX, instead of reading it from NFS.
+  p2p:
+    enable: false
+    # Port CSX listens on for UCX connections from other nodes. CSX runs on the host
+    # network, so this is a port on the node itself, at the node's IP. Nodes must be
+    # able to reach each other on it, and on the ports UCX then moves the data over:
+    # a TCP port of UCX's choosing, or RoCE (UDP 4791) with RDMA.
+    ucxPort: 9420
+    # Interval, in seconds, at which CSX reports the checkpoints it has cached.
+    heartbeatInterval: 60
+    # Maximum number of file chunks a node reads and starts sending to peers at the
+    # same time. Must be at least 1.
+    maxConcurrentSends: 64
 
 kubernetesClusterDomain: cluster.local
 

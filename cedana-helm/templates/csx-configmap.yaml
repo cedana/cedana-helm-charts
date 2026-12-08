@@ -28,4 +28,8 @@ data:
   csx-direct-io-buf-size: "{{ .Values.csx.directIOBufSize }}"
   csx-direct-io-buf-count: "{{ .Values.csx.directIOBufCount }}"
   csx-eager-cache: "{{ .Values.csx.eagerCache }}"
+  csx-p2p-enable: "{{ .Values.csx.p2p.enable }}"
+  csx-p2p-ucx-port: "{{ .Values.csx.p2p.ucxPort }}"
+  csx-p2p-heartbeat-interval: "{{ .Values.csx.p2p.heartbeatInterval }}"
+  csx-p2p-max-concurrent-sends: "{{ .Values.csx.p2p.maxConcurrentSends }}"
 {{- end }}

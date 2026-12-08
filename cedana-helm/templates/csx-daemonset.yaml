@@ -165,7 +165,14 @@ spec:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" . }}
                   key: csx-direct-io
+            # The buffer size under both of its names: CSX with p2p reads IO_BUF_SIZE,
+            # CSX before it reads DIRECT_IO_BUF_SIZE. Each ignores the other.
             - name: CEDANA_CSX_DIRECT_IO_BUF_SIZE
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "cedana-helm.csxConfigMapName" . }}
+                  key: csx-direct-io-buf-size
+            - name: CEDANA_CSX_IO_BUF_SIZE
               valueFrom:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" . }}
@@ -180,6 +187,31 @@ spec:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" . }}
                   key: csx-eager-cache
+            - name: CEDANA_CSX_P2P_ENABLE
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "cedana-helm.csxConfigMapName" . }}
+                  key: csx-p2p-enable
+            - name: CEDANA_CSX_P2P_UCX_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "cedana-helm.csxConfigMapName" . }}
+                  key: csx-p2p-ucx-port
+            - name: CEDANA_CSX_P2P_HEARTBEAT_INTERVAL
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "cedana-helm.csxConfigMapName" . }}
+                  key: csx-p2p-heartbeat-interval
+            - name: CEDANA_CSX_P2P_MAX_CONCURRENT_SENDS
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "cedana-helm.csxConfigMapName" . }}
+                  key: csx-p2p-max-concurrent-sends
+            # The address other nodes connect to for p2p: this node's IP.
+            - name: CEDANA_CSX_IP_ADDR
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
             # No broker in a Token Factory cluster: events go to the spoke over HTTP.
             - name: CEDANA_CSX_EVENTS_MODE
               value: {{ ternary "http" "rmq" .Values.tokenFactory.enabled | quote }}
