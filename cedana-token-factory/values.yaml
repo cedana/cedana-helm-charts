@@ -21,6 +21,10 @@ spoke:
     tag: v0.0.3
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
+  # Default image of the singlomers engine, by digest (the spoke refuses a tag). Empty: each
+  # singlomers Model sets spec.image.
+  singlomers:
+    image:
   # The SQLite file of usage rollups, decisions, starts and GPU history; every table has a retention.
   storage:
     size: 1Gi

@@ -36,6 +36,13 @@ rules:
   - apiGroups: ["nvidia.com"]
     resources: ["dynamographdeployments"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
+  # A singlomers Model's Deployment and Service, by server-side apply; the Model owns them.
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["create", "patch"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["create", "patch"]
   - apiGroups: ["events.k8s.io"]
     resources: ["events"]
     verbs: ["create", "patch"]
@@ -217,6 +224,9 @@ spec:
             - serve
             - --cluster-id={{ required "Please provide --set clusterId=<cedana-helm's config.clusterId>" .Values.clusterId }}
             - --namespace={{ .Release.Namespace }}
+            {{- with .Values.spoke.singlomers.image }}
+            - --singlomers-image={{ . }}
+            {{- end }}
             {{- with .Values.hub.url }}
             - --hub-url={{ . }}
             {{- end }}
