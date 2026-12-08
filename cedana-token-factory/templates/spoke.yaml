@@ -11,12 +11,28 @@ metadata:
   labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "models/status", "policies", "policies/status"]
+    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # The spoke applies its own CRDs at startup. Create can't be narrowed by name.
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["create"]
   # GPU capacity: every GPU pod counts, whoever owns it.
   - apiGroups: [""]
     resources: ["nodes", "pods"]
     verbs: ["get", "list", "watch"]
+  # A worker whose restore failed is replaced, not restarted in its locked network.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete"]
+  # The Infrastructure page: volumes of the spoke, Cedana and the models.
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["list"]
   - apiGroups: ["nvidia.com"]
     resources: ["dynamographdeployments"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
@@ -30,6 +46,73 @@ rules:
   - apiGroups: ["events.k8s.io"]
     resources: ["events"]
     verbs: ["create", "patch"]
+  # UI, API and /metrics callers are checked against the cluster's own auth and RBAC.
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["subjectaccessreviews"]
+    verbs: ["create"]
+  # One per model: only Switchyard may reach its frontend.
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "create", "patch"]
+---
+# Who may use the UI and API, by Kubernetes RBAC. They aggregate into the built-in view, edit
+# and admin roles, so those grants carry over; bind them directly for anyone else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tokenfactory-viewer
+  labels:
+    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  # The UI needs list on models across the cluster.
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["models", "policies", "workloads", "providers", "rollouts"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tokenfactory-editor
+  labels:
+    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+rules:
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["models", "policies", "workloads", "rollouts"]
+    verbs: ["create", "update", "patch", "delete"]
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["models/chat"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tokenfactory-admin
+  labels:
+    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+rules:
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["workloads/keys"]
+    verbs: ["create", "delete"]
+  # Captured prompts and responses; each read is an audit event.
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["traces"]
+    verbs: ["get"]
+---
+# For Prometheus' service account, when the spoke's metrics need a token.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tokenfactory-metrics-reader
+  labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
+rules:
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -111,6 +194,12 @@ spec:
     metadata:
       annotations:
         checksum/agent-token: {{ .Values.agentToken | sha256sum | quote }} # restart on rotation
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+        {{- if .Values.observability.metricsAuth }}
+        prometheus.io/scheme: https
+        {{- end }}
       labels:
         app: tokenfactory
         {{- include "cedana-token-factory.labels" . | nindent 8 }}
@@ -123,6 +212,10 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim: {claimName: tokenfactory-data}
+        {{- with .Values.auth.sso.caConfigMap }}
+        - name: sso-ca
+          configMap: {name: {{ . }}}
+        {{- end }}
       containers:
         - name: tokenfactory
           image: {{ include "cedana-token-factory.image" (list $ .Values.spoke.image) }}
@@ -134,6 +227,24 @@ spec:
             {{- with .Values.spoke.singlomers.image }}
             - --singlomers-image={{ . }}
             {{- end }}
+            {{- with .Values.hub.url }}
+            - --hub-url={{ . }}
+            {{- end }}
+            - --gateway-public-url={{ .Values.switchyard.publicURL | default (printf "http://switchyard.%s.svc:%v" .Release.Namespace .Values.switchyard.service.port) }}
+            - --auth={{ .Values.auth.mode }}
+            - --metrics-secure={{ .Values.observability.metricsAuth }}
+            - --isolate-models={{ .Values.isolateModels }}
+            - --sso={{ .Values.auth.sso.enabled }}
+            {{- with .Values.switchyard.providers }}
+            - --providers={{ keys . | sortAlpha | join "," }}
+            {{- end }}
+            {{- with .Values.observability.auditSink }}
+            - --audit-sink={{ . }}
+            {{- end }}
+            {{- with .Values.observability.gpuHourPrice }}
+            - --gpu-hour-price={{ . }}
+            {{- end }}
+            - --capture-retention-days={{ .Values.capture.retentionDays }}
           env:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:
@@ -141,6 +252,11 @@ spec:
             - name: TOKENFACTORY_AGENT_TOKEN
               valueFrom:
                 secretKeyRef: {name: tokenfactory-agent, key: token}
+            {{- with .Values.hub.tokenSecret }}
+            - name: TOKENFACTORY_HUB_TOKEN
+              valueFrom:
+                secretKeyRef: {name: {{ . }}, key: token}
+            {{- end }}
           ports:
             - name: health
               containerPort: 8081
@@ -156,6 +272,61 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
+        {{- with .Values.auth.sso }}
+        {{- if .enabled }}
+        # Signs UI users in with the cluster's OIDC issuer and passes their ID token to the spoke,
+        # which checks it like any Kubernetes token.
+        - name: sso
+          image: {{ include "cedana-token-factory.image" (list $ .image) }}
+          imagePullPolicy: {{ .image.imagePullPolicy }}
+          args:
+            - --provider=oidc
+            - --oidc-issuer-url={{ required "auth.sso.issuerURL: the OIDC issuer the API server trusts" .issuerURL }}
+            - --client-id={{ required "auth.sso.clientID: an OIDC client the API server accepts tokens for" .clientID }}
+            - --redirect-url={{ required "auth.sso.url: where users reach the UI" .url | trimSuffix "/" }}/oauth2/callback
+            - --upstream=http://127.0.0.1:8090/
+            - --http-address=0.0.0.0:4180
+            - --reverse-proxy=true
+            - --email-domain=*
+            - --scope={{ .scopes }}
+            - --pass-authorization-header=true
+            - --api-route=^/v1/
+            - --skip-provider-button=true
+            # Consent once, not at every sign-in.
+            - --approval-prompt=auto
+            - --cookie-secure=true
+            - --cookie-refresh={{ .cookieRefresh }}
+            - --silence-ping-logging=true
+            {{- if .caConfigMap }}
+            - --provider-ca-file=/etc/sso-ca/ca.crt
+            {{- end }}
+            {{- range .extraArgs }}
+            - {{ . }}
+            {{- end }}
+          env:
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ required "auth.sso.clientSecretName: a Secret with key client-secret" .clientSecretName }}, key: client-secret}
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef: {name: tokenfactory-sso, key: cookie-secret}
+          ports:
+            - name: sso
+              containerPort: 4180
+          livenessProbe:
+            httpGet: {path: /ping, port: sso}
+          readinessProbe:
+            httpGet: {path: /ready, port: sso}
+          {{- if .caConfigMap }}
+          volumeMounts:
+            - {name: sso-ca, mountPath: /etc/sso-ca, readOnly: true}
+          {{- end }}
+          resources: {{- toYaml .resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+        {{- end }}
+        {{- end }}
 ---
 # cedana-helm's configmap hardcodes this Service's name and port.
 apiVersion: v1
@@ -169,3 +340,9 @@ spec:
     - name: api
       port: 8090
       targetPort: api
+    {{- if .Values.auth.sso.enabled }}
+    # The UI through SSO; point the ingress for auth.sso.url here.
+    - name: ui
+      port: 4180
+      targetPort: sso
+    {{- end }}

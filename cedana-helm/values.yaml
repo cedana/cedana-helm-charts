@@ -55,6 +55,7 @@ config:
   checkpointAsync: false
 
   gpuPoolSize: 0 # Number of GPU controllers to keep warm. Improves GPU workload startup/restore time but uses more memory.
+  gpuKeepWarm: false # Keep one process holding the CUDA driver initialized, which takes seconds off every GPU restore on multi-GPU nodes. The NVIDIA kernel modules cannot be unloaded while the Cedana daemon runs with this on.
   gpuShmSize: "8589934592" # 8 GiB. Enough for most workloads. Reduce if memory constrained or running small workloads only.
   gpuRestoreNic: "auto" # How restored UCX contexts pick their RDMA NIC. Options: "auto" (closest to the GPU), "mapping" (VLLM_GPU_NIC_PCIE_MAPPING), "off" (as checkpointed).
   gpuDedupEnabled: true # Enable deduplication for GPU checkpoints to reduce checkpoint size.
@@ -73,8 +74,8 @@ config:
   pluginsCriuVersion: criu-dev              # last release v4.3-cedana.01
   pluginsCriuNvidiaDev: true
   pluginsCriuInfiniband: true
-  pluginsContainerdRuntimeVersion: cedana   # last release v0.8.10
-  pluginsGpuVersion: main                   # last release v0.8.13
+  pluginsContainerdRuntimeVersion: cedana   # last release v0.8.11
+  pluginsGpuVersion: main                   # last release v0.8.14
   pluginsStreamerVersion: main              # last release v0.1.6
   # The node plugins (criu, GPU, shim, streamer) as one image, pulled through imageRegistry and
   # installed from the node. Set, it overrides the plugin versions above; empty, each plugin is
@@ -134,7 +135,7 @@ daemonHelper:
     annotations: {}
   image:
     repository: cedana/cedana-helper-test
-    tag: main   # last release v0.9.413
+    tag: main   # last release v0.9.414
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
   updateStrategy:
@@ -293,7 +294,7 @@ nvidiaDevicePlugin:
 csx:
   image:
     repository: cedana/cedana-csx-test
-    tag: main   # last release v0.2.4
+    tag: main   # last release v0.2.5
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
   updateStrategy:
@@ -326,11 +327,17 @@ csx:
   # Interval, in seconds, at which CSX checks NFS for checkpoints from other nodes.
   nfsPollInterval: 1
   # Path where CSX temporarily stores objects while they are being written or
-  # have not yet been copied to NFS. CSX creates a tmpfs at this path.
+  # have not yet been copied to NFS. See tmpDirType for what CSX creates at this path.
   tmpDir: /cedana/tmpdir
   # Maximum number of objects allowed in tmpDir at once. Once reached, new
   # checkpoints are written straight to NFS.
   tmpDirObjectLimit: 1
+  # What backs tmpDir. One of:
+  # - "tmpfs": CSX mounts a tmpfs at tmpDir, so in-flight checkpoints are held in RAM.
+  # - "disk": CSX only creates a directory at tmpDir, so in-flight checkpoints are
+  #   written to whatever filesystem backs that path.
+  # CSX removes everything under tmpDir on shutdown, so the path must be dedicated to CSX.
+  tmpDirType: tmpfs
   enableMetrics: false
   # Maximum duration, in seconds, that a read can remain open.
   readTimeout: 3600
@@ -339,7 +346,7 @@ csx:
   # Maximum duration, in milliseconds, that CSX waits for an initial checkpoint
   # list before caching random checkpoints from NFS.
   initializationTimeout: 10000
-  # Mount the memory cache and tmpDir tmpfs with huge=within_size.
+  # Mount the memory cache tmpfs, and tmpDir when tmpDirType is tmpfs, with huge=within_size.
   # Disable on kernels without transparent hugepage support.
   enableHugePages: true
   # Maximum number of files a single copy or move works on concurrently.
@@ -354,6 +361,10 @@ csx:
   # Every file being copied uses a pair of buffers; further copies wait for a pair to be freed.
   # The defaults result in 1 GiB of buffers in total.
   directIOBufCount: 16
+  # When a read is served from the local disk cache or NFS, start caching the checkpoint
+  # as soon as the read opens, alongside it, instead of waiting for the read to close.
+  # The checkpoint is cached sooner, at the cost of the copy sharing IO with the read.
+  eagerCache: true
 
 kubernetesClusterDomain: cluster.local
 
