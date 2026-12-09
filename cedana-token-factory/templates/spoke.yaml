@@ -80,6 +80,9 @@ rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["models/chat", "checkpoints"]
     verbs: ["create"]
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["checkpoints"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
