@@ -22,8 +22,11 @@ spoke:
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
   # The SQLite file of usage rollups, decisions, starts and GPU history; every table has a retention.
+  # When size is unset: an existing claim keeps its size (a claim can't shrink); a new one gets 20Gi
+  # with notebooks.enabled (for .ipynb and journal files), else 1Gi. To grow an existing claim
+  # after you enable notebooks, set size.
   storage:
-    size: 1Gi
+    size: ""
     storageClassName:
   resources:
     requests: {cpu: 50m, memory: 64Mi}
@@ -151,6 +154,32 @@ observability:
     nodeSelector: {}
     tolerations:
       - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      - {key: cedana.ai/gpu-pool, operator: Exists, effect: NoSchedule}
     resources:
       requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+
+# In-cluster notebooks hosted on Token Factory (decoupled from cedana-propagator).
+notebooks:
+  enabled: false
+  namespace: cedana-notebooks
+  # More namespaces that may hold Notebook and Scavenger resources. They must exist. The spoke may
+  # create and delete pods, Secrets and claims only in `namespace` and these.
+  extraNamespaces: []
+  workspaceStorageClass: ""
+  nodeSelector: {}
+  gateway:
+    replicaCount: 1
+    publicUrl: ""
+    allowedOrigin: ""
+    service:
+      type: ClusterIP
+      port: 8088
+    ingress:
+      enabled: false
+      className: ""
+      host: ""
+      tls: []
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
       limits: {memory: 512Mi}
