@@ -22,7 +22,9 @@ spoke:
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
   # The SQLite file of usage rollups, decisions, starts and GPU history; every table has a retention.
-  # When notebooks.enabled is true and size is unset, defaults to 20Gi for .ipynb and journal files.
+  # When size is unset: an existing claim keeps its size (a claim can't shrink); a new one gets 20Gi
+  # with notebooks.enabled (for .ipynb and journal files), else 1Gi. To grow an existing claim
+  # after you enable notebooks, set size.
   storage:
     size: ""
     storageClassName:
@@ -154,6 +156,9 @@ observability:
 notebooks:
   enabled: false
   namespace: cedana-notebooks
+  # More namespaces that may hold Notebook and Scavenger resources. They must exist. The spoke may
+  # create and delete pods, Secrets and claims only in `namespace` and these.
+  extraNamespaces: []
   workspaceStorageClass: ""
   nodeSelector: {}
   gateway:

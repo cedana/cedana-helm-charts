@@ -25,14 +25,6 @@ rules:
   - apiGroups: [""]
     resources: ["nodes", "pods"]
     verbs: ["get", "list", "watch"]
-  {{- if .Values.notebooks.enabled }}
-  - apiGroups: [""]
-    resources: ["pods", "secrets", "persistentvolumeclaims"]
-    verbs: ["get", "list", "watch", "create", "delete"]
-  - apiGroups: ["metrics.k8s.io"]
-    resources: ["pods"]
-    verbs: ["get", "list"]
-  {{- end }}
   - apiGroups: ["nvidia.com"]
     resources: ["dynamographdeployments"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
@@ -151,7 +143,46 @@ subjects:
   - kind: ServiceAccount
     name: tokenfactory
     namespace: {{ .Release.Namespace }}
+{{- if .Values.notebooks.enabled }}
+{{- /* Runtime pods, their token Secrets and workspace claims: only in the notebook namespaces,
+       never cluster-wide. The spoke creates and deletes them; it reads none of them back. */}}
+{{- range $ns := prepend (.Values.notebooks.extraNamespaces | default list) (.Values.notebooks.namespace | default "cedana-notebooks") | uniq }}
 ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tokenfactory-notebooks
+  namespace: {{ $ns }}
+  labels: {{- include "cedana-token-factory.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "secrets", "persistentvolumeclaims"]
+    verbs: ["create", "delete"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tokenfactory-notebooks
+  namespace: {{ $ns }}
+  labels: {{- include "cedana-token-factory.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tokenfactory-notebooks
+subjects:
+  - kind: ServiceAccount
+    name: tokenfactory
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- end }}
+---
+{{- /* A claim can't shrink: an existing claim keeps its size unless spoke.storage.size is set,
+       so turning notebooks off (20Gi -> 1Gi default) doesn't fail the upgrade. */}}
+{{- $existing := lookup "v1" "PersistentVolumeClaim" .Release.Namespace "tokenfactory-data" }}
+{{- $existingSize := dig "spec" "resources" "requests" "storage" "" ($existing | default dict) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -166,7 +197,7 @@ spec:
   storageClassName: {{ . }}
   {{- end }}
   resources:
-    requests: {storage: {{ .Values.spoke.storage.size | default (ternary "20Gi" "1Gi" .Values.notebooks.enabled) }}}
+    requests: {storage: {{ .Values.spoke.storage.size | default $existingSize | default (ternary "20Gi" "1Gi" .Values.notebooks.enabled) }}}
 ---
 apiVersion: apps/v1
 kind: Deployment
