@@ -268,11 +268,6 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ . }}, key: token}
             {{- end }}
-            {{- with .Values.huggingface.endpoint }}
-            # Hub search reads HF_ENDPOINT, not --hf-endpoint.
-            - name: HF_ENDPOINT
-              value: {{ . | quote }}
-            {{- end }}
             {{- with .Values.huggingface.tokenSecret }}
             {{- if .name }}
             - name: HF_TOKEN
