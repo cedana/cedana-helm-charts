@@ -59,7 +59,7 @@ switchyard:
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {memory: 512Mi}
-  # Outside providers a Route can send requests to, by name. format: openai_chat,
+  # Outside providers a contract (Policy) can send requests to, by name. format: openai_chat,
   # openai_responses or anthropic_messages. Keys come from an existing Secret.
   providers: {}
   #  openai: {format: openai_chat, baseURL: https://api.openai.com/v1, secret: {name: provider-keys, key: openai}}
