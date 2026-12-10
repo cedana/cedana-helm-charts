@@ -96,6 +96,10 @@ rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["workloads/keys"]
     verbs: ["create", "delete"]
+  # Outside providers carry spend and data-class approvals.
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["providers"]
+    verbs: ["create", "update", "patch", "delete"]
   # Captured prompts and responses; each read is an audit event.
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["traces"]
@@ -224,7 +228,9 @@ spec:
             {{- with .Values.hub.url }}
             - --hub-url={{ . }}
             {{- end }}
-            - --gateway-public-url={{ .Values.switchyard.publicURL | default (printf "http://switchyard.%s.svc:%v" .Release.Namespace .Values.switchyard.service.port) }}
+            {{- $gateway := printf "http://switchyard.%s.svc:%v" .Release.Namespace .Values.switchyard.service.port }}
+            - --gateway-url={{ $gateway }}
+            - --gateway-public-url={{ .Values.switchyard.publicURL | default $gateway }}
             - --auth={{ .Values.auth.mode }}
             - --metrics-secure={{ .Values.observability.metricsAuth }}
             - --isolate-models={{ .Values.isolateModels }}
@@ -238,7 +244,18 @@ spec:
             {{- with .Values.observability.gpuHourPrice }}
             - --gpu-hour-price={{ . }}
             {{- end }}
-            - --capture-retention-days={{ .Values.capture.retentionDays }}
+            {{- with .Values.capture.retentionDays }}
+            - --capture-retention-days={{ . }}
+            {{- end }}
+            {{- with .Values.huggingface.endpoint }}
+            - --hf-endpoint={{ . }}
+            {{- end }}
+            {{- with .Values.engines.sglang.image }}
+            - --sglang-image={{ . }}
+            {{- end }}
+            {{- with .Values.engines.vllm.image }}
+            - --vllm-image={{ . }}
+            {{- end }}
           env:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:
@@ -250,6 +267,18 @@ spec:
             - name: TOKENFACTORY_HUB_TOKEN
               valueFrom:
                 secretKeyRef: {name: {{ . }}, key: token}
+            {{- end }}
+            {{- with .Values.huggingface.endpoint }}
+            # Hub search reads HF_ENDPOINT, not --hf-endpoint.
+            - name: HF_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.huggingface.tokenSecret }}
+            {{- if .name }}
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef: {name: {{ .name }}, key: {{ .key | default "token" }}}
+            {{- end }}
             {{- end }}
           ports:
             - name: health
