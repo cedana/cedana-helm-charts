@@ -11,12 +11,12 @@ metadata:
   labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status"]
+    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status", "trainers", "trainers/status"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   # The spoke applies its own CRDs at startup. Create can't be narrowed by name.
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
-    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai"]
+    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai", "trainers.tokenfactory.cedana.ai"]
     verbs: ["get", "patch"]
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
@@ -25,10 +25,11 @@ rules:
   - apiGroups: [""]
     resources: ["nodes", "pods"]
     verbs: ["get", "list", "watch"]
-  # A worker whose restore failed is replaced, not restarted in its locked network.
+  # A worker whose restore failed is replaced, not restarted in its locked network; a filler
+  # is deleted when parked and created again to resume.
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["delete"]
+    verbs: ["create", "delete"]
   # The Infrastructure page: volumes of the spoke, Cedana and the models.
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
@@ -50,6 +51,13 @@ rules:
   - apiGroups: ["networking.k8s.io"]
     resources: ["networkpolicies"]
     verbs: ["get", "create", "patch"]
+  # One Deployment and Service per Trainer (a SkyRL tx server), applied server-side.
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "create", "patch"]
 ---
 # Who may use the UI and API, by Kubernetes RBAC. They aggregate into the built-in view, edit
 # and admin roles, so those grants carry over; bind them directly for anyone else.
@@ -63,7 +71,7 @@ metadata:
 rules:
   # The UI needs list on models across the cluster.
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "policies", "workloads", "providers", "rollouts"]
+    resources: ["models", "policies", "workloads", "providers", "rollouts", "trainers"]
     verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -75,11 +83,14 @@ metadata:
     rbac.authorization.k8s.io/aggregate-to-edit: "true"
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "policies", "workloads", "rollouts"]
+    resources: ["models", "policies", "workloads", "rollouts", "trainers"]
     verbs: ["create", "update", "patch", "delete"]
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models/chat"]
+    resources: ["models/chat", "checkpoints"]
     verbs: ["create"]
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["checkpoints"]
+    verbs: ["get", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -92,6 +103,10 @@ rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["workloads/keys"]
     verbs: ["create", "delete"]
+  # Outside providers carry spend and data-class approvals.
+  - apiGroups: ["tokenfactory.cedana.ai"]
+    resources: ["providers"]
+    verbs: ["create", "update", "patch", "delete"]
   # Captured prompts and responses; each read is an audit event.
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["traces"]
@@ -220,7 +235,9 @@ spec:
             {{- with .Values.hub.url }}
             - --hub-url={{ . }}
             {{- end }}
-            - --gateway-public-url={{ .Values.switchyard.publicURL | default (printf "http://switchyard.%s.svc:%v" .Release.Namespace .Values.switchyard.service.port) }}
+            {{- $gateway := printf "http://switchyard.%s.svc:%v" .Release.Namespace .Values.switchyard.service.port }}
+            - --gateway-url={{ $gateway }}
+            - --gateway-public-url={{ .Values.switchyard.publicURL | default $gateway }}
             - --auth={{ .Values.auth.mode }}
             - --metrics-secure={{ .Values.observability.metricsAuth }}
             - --isolate-models={{ .Values.isolateModels }}
@@ -234,7 +251,18 @@ spec:
             {{- with .Values.observability.gpuHourPrice }}
             - --gpu-hour-price={{ . }}
             {{- end }}
-            - --capture-retention-days={{ .Values.capture.retentionDays }}
+            {{- with .Values.capture.retentionDays }}
+            - --capture-retention-days={{ . }}
+            {{- end }}
+            {{- with .Values.huggingface.endpoint }}
+            - --hf-endpoint={{ . }}
+            {{- end }}
+            {{- with .Values.engines.sglang.image }}
+            - --sglang-image={{ . }}
+            {{- end }}
+            {{- with .Values.engines.vllm.image }}
+            - --vllm-image={{ . }}
+            {{- end }}
           env:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:
@@ -246,6 +274,13 @@ spec:
             - name: TOKENFACTORY_HUB_TOKEN
               valueFrom:
                 secretKeyRef: {name: {{ . }}, key: token}
+            {{- end }}
+            {{- with .Values.huggingface.tokenSecret }}
+            {{- if .name }}
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef: {name: {{ .name }}, key: {{ .key | default "token" }}}
+            {{- end }}
             {{- end }}
           ports:
             - name: health
@@ -281,6 +316,8 @@ spec:
             - --scope={{ .scopes }}
             - --pass-authorization-header=true
             - --api-route=^/v1/
+            # Tinker clients authenticate with a workload key, which the spoke checks.
+            - --skip-auth-route=^/tinker/
             - --skip-provider-button=true
             # Consent once, not at every sign-in.
             - --approval-prompt=auto

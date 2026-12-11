@@ -64,6 +64,11 @@ On k3s add `-f cedana-helm/values-k3s.yaml` to cedana-helm and
 `--set switchyard.service.type=NodePort --set switchyard.service.nodePort=30400` to
 cedana-token-factory; the gateway then listens on `http://<node IP>:30400`.
 
+Behind a Hugging Face mirror or a private registry, set `huggingface.endpoint` and
+`engines.sglang.image` / `engines.vllm.image` on cedana-token-factory (list the same images under
+`enginePrepull.images`). `huggingface.tokenSecret.name` (key `huggingface.tokenSecret.key`,
+default `token`) names an existing Secret whose hub token the spoke uses for gated repos.
+
 ### Configuration Options
 
 #### CRIU Device Plugins
