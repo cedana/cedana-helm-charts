@@ -11,12 +11,12 @@ metadata:
   labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status"]
+    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status", "trainers", "trainers/status"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   # The spoke applies its own CRDs at startup. Create can't be narrowed by name.
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
-    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai"]
+    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai", "trainers.tokenfactory.cedana.ai"]
     verbs: ["get", "patch"]
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
@@ -51,6 +51,13 @@ rules:
   - apiGroups: ["networking.k8s.io"]
     resources: ["networkpolicies"]
     verbs: ["get", "create", "patch"]
+  # One Deployment and Service per Trainer (a SkyRL tx server), applied server-side.
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "create", "patch"]
 ---
 # Who may use the UI and API, by Kubernetes RBAC. They aggregate into the built-in view, edit
 # and admin roles, so those grants carry over; bind them directly for anyone else.
@@ -64,7 +71,7 @@ metadata:
 rules:
   # The UI needs list on models across the cluster.
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "policies", "workloads", "providers", "rollouts"]
+    resources: ["models", "policies", "workloads", "providers", "rollouts", "trainers"]
     verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -76,7 +83,7 @@ metadata:
     rbac.authorization.k8s.io/aggregate-to-edit: "true"
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "policies", "workloads", "rollouts"]
+    resources: ["models", "policies", "workloads", "rollouts", "trainers"]
     verbs: ["create", "update", "patch", "delete"]
   - apiGroups: ["tokenfactory.cedana.ai"]
     resources: ["models/chat", "checkpoints"]
@@ -309,6 +316,8 @@ spec:
             - --scope={{ .scopes }}
             - --pass-authorization-header=true
             - --api-route=^/v1/
+            # Tinker clients authenticate with a workload key, which the spoke checks.
+            - --skip-auth-route=^/tinker/
             - --skip-provider-button=true
             # Consent once, not at every sign-in.
             - --approval-prompt=auto
