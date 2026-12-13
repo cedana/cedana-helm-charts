@@ -151,6 +151,9 @@ observability:
   # Serve the spoke's /metrics over HTTPS to callers whose token may get /metrics (bind
   # tokenfactory-metrics-reader to Prometheus' service account).
   metricsAuth: true
+  # kubernetes.io/tls Secret with the certificate the spoke serves /metrics with, for Prometheus
+  # to verify (e.g. from cert-manager). Empty: a self-signed certificate, which can't be verified.
+  metricsTLSSecret: ""
   # OTLP collector for Switchyard's traces and metrics, e.g. http://otel-collector.monitoring:4318.
   otlpEndpoint: ""
   # URL the spoke posts governance events to as CloudEvents (decisions, policy, workload and key

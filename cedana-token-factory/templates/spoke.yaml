@@ -224,6 +224,10 @@ spec:
         - name: sso-ca
           configMap: {name: {{ . }}}
         {{- end }}
+        {{- with .Values.observability.metricsTLSSecret }}
+        - name: metrics-tls
+          secret: {secretName: {{ . }}}
+        {{- end }}
       containers:
         - name: tokenfactory
           image: {{ include "cedana-token-factory.image" (list $ .Values.spoke.image) }}
@@ -240,6 +244,9 @@ spec:
             - --gateway-public-url={{ .Values.switchyard.publicURL | default $gateway }}
             - --auth={{ .Values.auth.mode }}
             - --metrics-secure={{ .Values.observability.metricsAuth }}
+            {{- if .Values.observability.metricsTLSSecret }}
+            - --metrics-cert-dir=/etc/tokenfactory/metrics-tls
+            {{- end }}
             - --isolate-models={{ .Values.isolateModels }}
             - --sso={{ .Values.auth.sso.enabled }}
             {{- with .Values.switchyard.providers }}
@@ -293,6 +300,9 @@ spec:
             httpGet: {path: /readyz, port: health}
           volumeMounts:
             - {name: data, mountPath: /data}
+            {{- if .Values.observability.metricsTLSSecret }}
+            - {name: metrics-tls, mountPath: /etc/tokenfactory/metrics-tls, readOnly: true}
+            {{- end }}
           resources: {{- toYaml .Values.spoke.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
