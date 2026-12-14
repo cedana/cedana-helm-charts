@@ -26,10 +26,11 @@ rules:
     resources: ["nodes", "pods"]
     verbs: ["get", "list", "watch"]
   # A worker whose restore failed is replaced, not restarted in its locked network; a filler
-  # is deleted when parked and created again to resume.
+  # is deleted when parked and created again to resume; a worker on a contracted Trainer's
+  # node is marked first to go on a scale-down (pod-deletion-cost).
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["create", "delete"]
+    verbs: ["create", "delete", "patch"]
   # The Infrastructure page: volumes of the spoke, Cedana and the models.
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
