@@ -80,7 +80,7 @@ config:
   pluginsStreamerVersion: main              # last release v0.1.6
   # The node plugins (criu, GPU, shim, streamer) as one image, pulled through imageRegistry and
   # installed from the node. Set, it overrides the plugin versions above; empty, each plugin is
-  # downloaded from config.url at its version.
+  # downloaded at its version from Cedana Cloud's registry, through the spoke.
   pluginsImage:
     repository: cedana/cedana-plugins-test
     tag: ""
