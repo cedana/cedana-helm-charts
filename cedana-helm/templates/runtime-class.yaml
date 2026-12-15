@@ -3,3 +3,8 @@ kind: RuntimeClass
 metadata:
   name: cedana
 handler: cedana
+{{- with .Values.daemonHelper.nodeSelector }}
+scheduling:
+  nodeSelector:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
