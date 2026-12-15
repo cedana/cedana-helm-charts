@@ -113,21 +113,6 @@ spec:
           env:
             - name: ENV
               value: {{ .Values.daemonHelper.setupEnv | default "production" | quote }}
-            - name: CEDANA_CLUSTER_ID
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
-                  key: cluster-id
-            - name: CEDANA_AUTH_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: {{ template "cedana-helm.secretName" . }}
-                  key: auth-token
-            - name: CEDANA_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
-                  key: url
             - name: CEDANA_ADDRESS
               valueFrom: 
                 configMapKeyRef:
@@ -336,8 +321,6 @@ spec:
               value: "cg_none"
             - name: CEDANA_CLIENT_WAIT_FOR_READY
               value: "true"
-            - name: CEDANA_DB_REMOTE
-              value: "false"
             # The spoke's gRPC port; the helper holds a stream open to it, as this node.
             - name: CEDANA_K8S_SPOKE
               value: {{ include "cedana-helm.spokeName" . }}.{{ .Release.Namespace }}.svc:8091

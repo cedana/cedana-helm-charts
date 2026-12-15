@@ -18,25 +18,23 @@ git clone https://github.com/cedana/cedana-helm-charts --depth 1
 
 # install from local chart files
 helm install cedana ./cedana-helm-charts/cedana-helm --create-namespace -n cedana-system \
---set config.url=$CEDANA_URL \
---set config.authToken=$CEDANA_AUTH_TOKEN \
---set config.clusterId=$CLUSTER_ID
+--set spoke.enrollment.token=$ENROLLMENT_TOKEN
 
 # alternatively, you can use the OCI repo
 helm install cedana oci://registry-1.docker.io/cedana/cedana-helm --create-namespace -n cedana-system \
---set config.url=$CEDANA_URL \
---set config.authToken=$CEDANA_AUTH_TOKEN \
---set config.clusterId=$CLUSTER_ID
+--set spoke.enrollment.token=$ENROLLMENT_TOKEN
 
 # To install cedana on CPU only nodes
 helm install cedana oci://registry-1.docker.io/cedana/cedana-helm --create-namespace -n cedana-system \
---set config.url=$CEDANA_URL \
---set config.authToken=$CEDANA_AUTH_TOKEN \
---set config.clusterId=$CLUSTER_ID
+--set spoke.enrollment.token=$ENROLLMENT_TOKEN \
 --set config.pluginsGpuVersion=none
 ```
 
-`config.url`, `config.authToken`, and `config.clusterId` are required values.
+`$ENROLLMENT_TOKEN` comes from the Cedana UI (Clusters, "Create enrollment token"). It enrolls the
+cluster with Cedana Cloud, which is where the nodes get Cedana's images and binaries from; add
+`--set spoke.enrollment.remoteControl=true` to reach the cluster from your hosted Cedana URL.
+Checkpoint, restore, policies and the cluster's own UI and API work without Cedana Cloud being
+reachable.
 
 ### Token Factory
 
@@ -149,16 +147,12 @@ For workloads that require large shared memory, you can optionally increase the 
 ```bash
 # Enable SHM configuration with default 10G size
 helm install cedana ./cedana-helm-charts/cedana-helm --create-namespace -n cedana-system \
---set config.url=$CEDANA_URL \
---set config.authToken=$CEDANA_AUTH_TOKEN \
---set config.clusterId=$CLUSTER_ID \
+--set spoke.enrollment.token=$ENROLLMENT_TOKEN \
 --set hostConfig.shmConfig.enabled=true
 
 # Customize SHM size (e.g., 20G)
 helm install cedana ./cedana-helm-charts/cedana-helm --create-namespace -n cedana-system \
---set config.url=$CEDANA_URL \
---set config.authToken=$CEDANA_AUTH_TOKEN \
---set config.clusterId=$CLUSTER_ID \
+--set spoke.enrollment.token=$ENROLLMENT_TOKEN \
 --set hostConfig.shmConfig.enabled=true \
 --set hostConfig.shmConfig.size="20G"
 ```

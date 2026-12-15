@@ -1,14 +1,16 @@
 nameOverride: cedana
 fullnameOverride: cedana
 
-# Cedana's images are private and pulled through this registry, logging in with config.url's
-# host and config.authToken. Empty pulls straight from Docker Hub, which fails without your own
-# imagePullSecrets.
+# Cedana's images are private and pulled through this registry, which Cedana Cloud serves to
+# enrolled clusters: the login is spoke.enrollment.token. Empty pulls straight from Docker Hub,
+# which fails without your own imagePullSecrets.
 imageRegistry: registry.cedana.ai
 # Extra pull secrets for every Cedana pod, e.g. for a mirror: [{name: my-registry}].
 imagePullSecrets: []
 
 config:
+  # Only for csx and clusterMetrics, which still report to the old Cedana URL. Nothing else
+  # reads them: a cluster is connected to Cedana by spoke.enrollment.
   authToken:
   url:
   clusterId:
@@ -201,37 +203,6 @@ spoke:
 tokenFactory:
   enabled: false
   namespace: cedana-token-factory
-
-# dynamo-watcher: standalone component that watches DynamoGraphDeployments and
-# dynamo Services, syncs their status to the Cedana propagator, and consumes the
-# cluster's RabbitMQ create/delete workload queues. Only relevant on clusters that
-# have NVIDIA Dynamo installed, so it is opt-in (disabled by default).
-dynamoWatcher:
-  enabled: false
-  # Create a LoadBalancer Service for dynamo frontends (sets CEDANA_DYNAMO_CREATE_LB).
-  createLoadBalancer: false
-  # Watcher loops to run (sets CEDANA_DYNAMO_LOOPS), as a comma-separated list of
-  # informers, worker-metadata, create-workload and delete-workload. Empty runs them
-  # all; inference needs create-workload, which applies the models the control plane
-  # sends. "worker-metadata" alone only re-registers restored workers with Dynamo
-  # discovery, and gets a matching minimal ClusterRole.
-  loops: "worker-metadata"
-  replicaCount: 1
-  podAnnotations: {}
-  image:
-    repository: cedana/cedana-dynamo-watcher-test
-    tag: main   # last release v0.7.10
-    digest: # ignores tag if set
-    imagePullPolicy: IfNotPresent
-  containerSecurityContext:
-    allowPrivilegeEscalation: false
-    capabilities:
-      drop:
-        - ALL
-  resources: {}
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
 
 # Subchart: NVIDIA device plugin, for clusters without one (e.g. plain k3s).
 # GFD (with its NFD) labels GPU nodes, which the plugin and the DCGM exporter select on.
