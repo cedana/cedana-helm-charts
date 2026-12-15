@@ -1,5 +1,5 @@
-# Who may use the spoke's API, by Kubernetes RBAC on the API group cedana.ai (resource names only,
-# there are no CRDs). The names are fixed: they are the documented interface. viewer, editor and
+# Who may use the spoke's API, by Kubernetes RBAC on the API group cedana.ai. Only policies are
+# real resources (so the same rule covers kubectl and the API); the rest are names. The names are fixed: they are the documented interface. viewer, editor and
 # admin aggregate into the built-in view, edit and admin roles.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

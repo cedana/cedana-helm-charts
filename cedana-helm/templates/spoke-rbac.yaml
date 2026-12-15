@@ -30,6 +30,10 @@ rules:
 - apiGroups: ["apps"]
   resources: ["replicasets"]
   verbs: ["get", "list", "watch"]
+# Policies are resources on the cluster; the spoke runs them and writes the ones made through its API.
+- apiGroups: ["cedana.ai"]
+  resources: ["policies"]
+  verbs: ["get", "list", "watch", "create", "update", "delete"]
 # The spoke puts its CA into the webhook the API server calls it through.
 - apiGroups: ["admissionregistration.k8s.io"]
   resources: ["mutatingwebhookconfigurations"]
