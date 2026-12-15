@@ -1,5 +1,5 @@
 {{- if eq .Values.config.checkpointDir "csx://" }}
-{{- $_ := required "csx needs config.url, config.authToken and config.clusterId" (and .Values.config.url .Values.config.authToken .Values.config.clusterId) }}
+{{- $_ := required "csx needs config.url, config.authToken and config.clusterId, or config.preExistingSecret holding them" (or .Values.config.preExistingSecret (and .Values.config.url .Values.config.authToken .Values.config.clusterId)) }}
 ---
 apiVersion: apps/v1
 kind: DaemonSet
