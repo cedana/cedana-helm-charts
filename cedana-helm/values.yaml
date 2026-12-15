@@ -171,6 +171,19 @@ spoke:
   # Who may call the API. kubernetes: callers present a Kubernetes token and RBAC on cedana.ai
   # decides what they may do. none: no checks.
   auth: kubernetes
+  # Enrollment with Cedana Cloud. Nothing local depends on it: an unenrolled cluster, or one that
+  # cannot reach Cedana Cloud, checkpoints and restores the same.
+  enrollment:
+    # The enrollment token from the Cedana UI, or the name of a Secret holding it under the key
+    # enrollment-token. With neither, the cluster stays unenrolled.
+    token: ""
+    existingSecret: ""
+    # Let the organization's people reach this cluster through its gateway (the hosted URL).
+    # The cluster dials out; nothing dials in.
+    remoteControl: false
+    # Empty: Cedana Cloud's own URL, and the gateway it names for the organization.
+    cloudUrl: ""
+    gateway: ""
   # The spoke's state (one bbolt file). Disabled, it lives in an emptyDir and is lost with the pod.
   persistence:
     enabled: true

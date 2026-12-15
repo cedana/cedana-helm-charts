@@ -76,6 +76,18 @@ spec:
         {{- with .Values.spoke.storage }}
         - --storage={{ . }}
         {{- end }}
+        {{- if or .Values.spoke.enrollment.token .Values.spoke.enrollment.existingSecret }}
+        - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
+        {{- if .Values.spoke.enrollment.remoteControl }}
+        - --remote-control
+        {{- end }}
+        {{- with .Values.spoke.enrollment.cloudUrl }}
+        - --cloud={{ . }}
+        {{- end }}
+        {{- with .Values.spoke.enrollment.gateway }}
+        - --gateway={{ . }}
+        {{- end }}
+        {{- end }}
         {{- with .Values.spoke.extraArgs }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -112,7 +124,17 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /var/lib/cedana-spoke
+        {{- if or .Values.spoke.enrollment.token .Values.spoke.enrollment.existingSecret }}
+        - name: enrollment
+          mountPath: /var/run/secrets/cedana-enrollment
+          readOnly: true
+        {{- end }}
       volumes:
+      {{- if or .Values.spoke.enrollment.token .Values.spoke.enrollment.existingSecret }}
+      - name: enrollment
+        secret:
+          secretName: {{ .Values.spoke.enrollment.existingSecret | default (printf "%s-enrollment" (include "cedana-helm.spokeName" .)) }}
+      {{- end }}
       - name: data
         {{- if .Values.spoke.persistence.enabled }}
         persistentVolumeClaim:
