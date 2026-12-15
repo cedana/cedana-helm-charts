@@ -80,17 +80,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-Create the name of the service account to use
-*/}}
-{{- define "cedana-helm.serviceAccountName" -}}
-{{- if .Values.serviceAccount.create }}
-{{- default (include "cedana-helm.fullname" .) .Values.serviceAccount.name }}
-{{- else }}
-{{- default "default" .Values.serviceAccount.name }}
-{{- end }}
-{{- end }}
-
-{{/*
 Return secret name to be used based on provided values.
 */}}
 {{- define "cedana-helm.secretName" -}}
@@ -122,6 +111,21 @@ Image reference for a {repository, tag, digest} value, served through imageRegis
 {{- else -}}
 {{ $repo }}:{{ $img.tag }}
 {{- end -}}
+{{- end }}
+
+{{/* Name of the spoke's Deployment, Service, ServiceAccount and RBAC. */}}
+{{- define "cedana-helm.spokeName" -}}
+{{- printf "%s-spoke" (include "cedana-helm.fullname" .) -}}
+{{- end }}
+
+{{/* The spoke's image; an empty tag follows the chart's appVersion (a release version gets its v). */}}
+{{- define "cedana-helm.spokeImage" -}}
+{{- $img := deepCopy .Values.spoke.image -}}
+{{- if not $img.tag -}}
+{{- $version := .Chart.AppVersion -}}
+{{- $_ := set $img "tag" (ternary (printf "v%s" $version) $version (regexMatch "^[0-9]" $version)) -}}
+{{- end -}}
+{{- include "cedana-helm.image" (list . $img) -}}
 {{- end }}
 
 {{- define "cedana-helm.registrySecretName" -}}

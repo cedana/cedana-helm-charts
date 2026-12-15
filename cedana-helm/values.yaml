@@ -12,7 +12,6 @@ config:
   authToken:
   url:
   clusterId:
-  sqsQueueUrl:
 
   # Specify the address to bind the daemon on (socket path for unix, host:port for tcp)
   #
@@ -143,7 +142,7 @@ daemonHelper:
     maxUnavailable: 99999
   tolerations: []
   affinity: {}
-  # Restrict Cedana to labeled nodes; the controller marks only these nodes ready.
+  # Restrict Cedana to labeled nodes.
   #   kubectl label nodes <node-name> cedana.ai/enabled=true
   #   nodeSelector: { cedana.ai/enabled: "true" }
   # Empty = all nodes (default).
@@ -154,99 +153,38 @@ daemonHelper:
   # ENV on the helper. Any value other than "production" skips its containerd and kubelet setup.
   setupEnv: production
 
-serviceAccount:
-  # Specifies whether a service account should be created
-  create: true
-  # Automatically mount a ServiceAccount's API credentials?
-  automount: true
-  # Annotations to add to the service account
-  annotations: {}
-  # The name of the service account to use.
-  # If not set and create is true, a name is generated using the fullname template
-  name: cedana-controller-manager
-
-controllerManager:
-  # Whether the controller labels a node cedana.ai/ready=true once Cedana is ready on it. The
-  # cedana RuntimeClass selects on that label, so only pods using it wait for a ready node. Set
-  # false to manage node readiness yourself; the RuntimeClass then has no node selector.
-  taintNodes: true
-  # Disaggregated prefill/decode worker restores and scaling: the controller sets up pods
-  # annotated cedana.ai/pd-disagg (Dynamo snapshot mode, Cedana's vLLM/SGLang patch, the Cedana
-  # env). When enabled, the controller creates the webhook's Service, self-signed cert and
-  # MutatingWebhookConfiguration itself; turning it off removes them on the controller's next start.
-  pdDisaggWebhook:
-    enabled: false
-  autoscaling:
-    enabled: false
-    replicaCount: 1
-    deploymentRevisionHistoryLimit: 10
-  service:
-    annotations: {}
-    ports:
-      - protocol: TCP
-        port: 1324
-        targetPort: 1324
-  manager:
-    podAnnotations: {}
-    args:
-      - --health-probe-bind-address=:8081
-      - --metrics-bind-address=127.0.0.1:8080
-      - --leader-elect
-    containerSecurityContext:
-      # controller doesn't require any privileges
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop:
-          - ALL
-    image:
-      repository: cedana/cedana-controller-test
-      tag: main   # last release v0.7.10
-      digest: # ignores tag if set
-      imagePullPolicy: IfNotPresent
-    resources:
-      # empty to ensure minimal resource
-      # usage on demo/test deployments
-      # uncomment or add custom resource
-      # limits:
-      #   cpu: 500m
-      #   memory: 128Mi
-      # requests:
-      #   cpu: 10m
-      #   memory: 64Mi
-  rbac:
-    resources:
-      # empty to ensure minimal resource
-      # usage on demo/test deployments
-      # uncomment or add custom resource
-      # limits:
-      #   cpu: 500m
-      #   memory: 128Mi
-      # requests:
-      #   cpu: 10m
-      #   memory: 64Mi
-  tolerations: []
-    # Run the command below to deploy the controller on a dedicated node
-    # This will not allow shceduling of new pods on the node running the controller pod
-    # kubectl taint node <node-name> dedicated=cedana-manager:NoSchedule
-    # - key: "dedicated"
-    #   operator: "Equal"
-    #   value: "cedana-manager"
-    #   effect: "NoSchedule"
-  affinity:
-    # Allow scheduling of controller pod on the labeled node only
-    # kubectl label nodes <node-name> dedicated=cedana-manager
-    # nodeAffinity:
-    #   requiredDuringSchedulingIgnoredDuringExecution:
-    #     nodeSelectorTerms:
-    #       - matchExpressions:
-    #           - key: "dedicated"
-    #             operator: "In"
-    #             values:
-    #               - "cedana-manager"
+# The spoke: one per cluster. The helper on every node holds a gRPC stream open to it, and it serves
+# the cluster's API (HTTP on 8090, gRPC on 8091), checking callers with Kubernetes TokenReview and
+# SubjectAccessReview against the cedana-viewer/editor/admin ClusterRoles (API group cedana.ai).
+spoke:
+  image:
+    repository: cedana/cedana-propagator
+    tag: ""   # empty: the chart's appVersion
+    digest: # ignores tag if set
+    imagePullPolicy: IfNotPresent
+  clusterName: ""
+  # Empty: the UID of the kube-system namespace.
+  clusterId: ""
+  # The cluster's checkpoint storage, e.g. s3://bucket/dir. Empty: each node keeps checkpoints in
+  # its own directory.
+  storage: ""
+  # Who may call the API. kubernetes: callers present a Kubernetes token and RBAC on cedana.ai
+  # decides what they may do. none: no checks.
+  auth: kubernetes
+  # The spoke's state (one bbolt file). Disabled, it lives in an emptyDir and is lost with the pod.
+  persistence:
+    enabled: true
+    size: 1Gi
+    storageClass: ""
+  extraArgs: []
+  podAnnotations: {}
+  resources: {}
   nodeSelector: {}
+  tolerations: []
+  affinity: {}
 
-# Token Factory: nodes poll the in-cluster spoke (the cedana-token-factory chart) instead of config.url and
-# keep the daemon's records locally. See values-token-factory.yaml.
+# Token Factory: nodes use the cedana-token-factory chart's in-cluster spoke as their URL instead of
+# config.url. See values-token-factory.yaml.
 tokenFactory:
   enabled: false
   namespace: cedana-token-factory
@@ -269,7 +207,6 @@ dynamoWatcher:
   podAnnotations: {}
   image:
     repository: cedana/cedana-dynamo-watcher-test
-    # Keep in lockstep with controllerManager.manager.image.tag (same repo release).
     tag: main   # last release v0.7.10
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
@@ -302,7 +239,7 @@ csx:
     maxUnavailable: 99999
   tolerations: []
   affinity: {}
-  # Restrict CSX to labeled nodes; the controller marks only these nodes ready.
+  # Restrict CSX to labeled nodes.
   #   kubectl label nodes <node-name> cedana.ai/enabled=true
   #   nodeSelector: { cedana.ai/enabled: "true" }
   # Empty = all nodes (default).
@@ -367,14 +304,6 @@ csx:
   eagerCache: true
 
 kubernetesClusterDomain: cluster.local
-
-metricsService:
-  ports:
-    - name: https
-      port: 8443
-      protocol: TCP
-      targetPort: https
-  type: ClusterIP
 
 # Cluster monitoring. Prometheus scrapes cAdvisor, kube-state-metrics and the DCGM exporter
 # (GPU nodes only), and remote-writes the series Cedana keeps to Vector, which adds node host

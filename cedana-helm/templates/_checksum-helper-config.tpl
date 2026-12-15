@@ -6,7 +6,6 @@
   "clusterId"
   "url"
   "authToken"
-  "sqsQueueUrl"
   "address"
   "protocol"
   "checkpointDir"

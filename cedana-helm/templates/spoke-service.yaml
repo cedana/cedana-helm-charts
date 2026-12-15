@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/component: spoke
+    {{- include "cedana-helm.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8090
+    targetPort: http
+    protocol: TCP
+  - name: grpc
+    port: 8091
+    targetPort: grpc
+    protocol: TCP

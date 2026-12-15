@@ -1,0 +1,129 @@
+{{- if .Values.spoke.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}-data
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+spec:
+  accessModes:
+  - ReadWriteOnce
+  {{- with .Values.spoke.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.spoke.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One pod owns the data volume at a time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: spoke
+      {{- include "cedana-helm.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.spoke.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        app.kubernetes.io/component: spoke
+        {{- include "cedana-helm.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "cedana-helm.spokeName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+      containers:
+      - name: spoke
+        image: {{ include "cedana-helm.spokeImage" . }}
+        imagePullPolicy: {{ .Values.spoke.image.imagePullPolicy }}
+        command:
+        - spoke
+        args:
+        - --listen=:8090
+        - --grpc-listen=:8091
+        - --data-dir=/var/lib/cedana-spoke
+        - --auth={{ .Values.spoke.auth }}
+        {{- with .Values.spoke.clusterId }}
+        - --cluster-id={{ . }}
+        {{- end }}
+        {{- with .Values.spoke.clusterName }}
+        - --cluster-name={{ . }}
+        {{- end }}
+        {{- with .Values.spoke.storage }}
+        - --storage={{ . }}
+        {{- end }}
+        {{- with .Values.spoke.extraArgs }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8090
+          protocol: TCP
+        - name: grpc
+          containerPort: 8091
+          protocol: TCP
+        # The spoke has no health endpoint yet.
+        readinessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        {{- with .Values.spoke.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/cedana-spoke
+      volumes:
+      - name: data
+        {{- if .Values.spoke.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ include "cedana-helm.spokeName" . }}-data
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      {{- with .Values.spoke.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.spoke.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.spoke.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

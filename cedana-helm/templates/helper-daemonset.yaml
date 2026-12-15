@@ -28,6 +28,8 @@ spec:
     spec:
       {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
       serviceAccountName: {{ include "cedana-helm.daemonHelperServiceAccountName" . }}
+      # The helper presents its service account token to the spoke.
+      automountServiceAccountToken: true
       hostPID: true
       hostIPC: true
       hostNetwork: true
@@ -37,7 +39,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       tolerations:
-      # The manager taints a node not-ready until its helper is up; the helper must still land there.
+      # Nodes an earlier release's controller tainted not-ready; the helper must still land there.
       - key: cedana.ai/not-ready
         operator: Exists
         effect: NoSchedule
@@ -331,17 +333,15 @@ spec:
               value: "cg_none"
             - name: CEDANA_CLIENT_WAIT_FOR_READY
               value: "true"
-            # Token Factory has no propagator, so no remote DB.
             - name: CEDANA_DB_REMOTE
-              value: {{ not .Values.tokenFactory.enabled | quote }}
-            {{- if .Values.tokenFactory.enabled }}
-            - name: CEDANA_K8S_TRANSPORT
-              value: poll
-            - name: NODE_NAME # the spoke queues checkpoint requests by node name
+              value: "false"
+            # The spoke's gRPC port; the helper holds a stream open to it, as this node.
+            - name: CEDANA_K8S_SPOKE
+              value: {{ include "cedana-helm.spokeName" . }}.{{ .Release.Namespace }}.svc:8091
+            - name: NODE_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: spec.nodeName
-            {{- end }}
             # Where the helper image's plugins (and config.pluginsImage's) are installed from, on the node.
             - name: CEDANA_PLUGINS_LOCAL_SEARCH_PATH
               value: /var/lib/cedana/plugins

@@ -5,7 +5,8 @@ Kubernetes cluster.
 
 ## cedana-helm
 
-Chart for installing the controller and cedana daemon.
+Chart for installing the spoke (one per cluster, serving the cluster's Cedana API) and the cedana
+daemon (the helper, on every node).
 
 ### Installation
 
@@ -124,72 +125,22 @@ daemonHelper:
 
 To use an externally managed ServiceAccount, set `daemonHelper.serviceAccount.create: false` and provide its non-empty `name`. Use `config.awsCredentialsMode: ambient` for IRSA, node roles, or other AWS default-chain credential sources. Static mode remains the default and continues to read `config.awsAccessKeyId` and `config.awsSecretAccessKey`.
 
-The Cedana controller reads this same `nodeSelector` to decide which nodes to
-manage, so it only applies the `cedana.ai/not-ready` taint to in-scope nodes.
-Nodes outside the selector are never tainted, and if you narrow the selector
-later, any existing `not-ready` taint is removed from the now-out-of-scope
-nodes automatically. You do **not** need to configure the taint or its
-toleration yourself — leave the built-in `cedana.ai/not-ready` toleration in
-place; it is required for Cedana to function.
+#### Spoke
 
-> This is the common case ("run Cedana on these nodes"). It does **not**
-> prevent other workloads from also running on those nodes. To *dedicate*
-> nodes exclusively to Cedana, see [Dedicated Node for Controller](#dedicated-node-for-controller)
-> below, which additionally taints the node to repel other workloads.
+Each cluster runs one spoke. The helper on every node holds a gRPC stream open to it (port 8091),
+and it serves the cluster's API over HTTP (8090) and gRPC (8091) on the `cedana-spoke` Service.
+Its state is one file on a PersistentVolumeClaim (`spoke.persistence`); set
+`spoke.persistence.enabled=false` to keep it in an emptyDir instead. `spoke.storage` is the
+cluster's checkpoint storage (e.g. `s3://bucket/dir`); empty, each node keeps checkpoints in its
+own directory.
 
-#### Managing Node Taints Yourself
+Callers present a Kubernetes token, and RBAC on the API group `cedana.ai` decides what they may
+do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRoles:
 
-By default the controller manages a `cedana.ai/not-ready:NoSchedule` taint on each
-node: it taints the node while Cedana is starting up there and removes the taint
-once Cedana is ready, gating other workloads off the node until it can
-checkpoint/restore. If you'd rather manage node readiness yourself (via your own
-tooling, GitOps, or an admission controller), disable it:
-
-```bash
-helm install cedana ./cedana-helm \
-  --set controllerManager.taintNodes=false
-```
-
-When disabled, the controller is completely hands-off — it will neither add nor
-remove the `cedana.ai/not-ready` taint — and you are responsible for keeping
-workloads off nodes until Cedana is ready. This is enabled (`true`) by default.
-
-#### Disaggregated Prefill/Decode Worker Restores
-
-To checkpoint and restore Dynamo/vLLM or SGLang prefill and decode workers, turn on the
-controller's P/D disagg webhook:
-
-```bash
-helm install cedana ./cedana-helm \
-  --set controllerManager.pdDisaggWebhook.enabled=true
-```
-
-The controller then creates the webhook's `cedana-pd-webhook` Service, its self-signed serving
-cert (Secret `cedana-pd-webhook-pd-webhook-tls`) and the `cedana-pd-disagg`
-MutatingWebhookConfiguration itself; there is nothing else to install. It sets up only pods
-annotated `cedana.ai/pd-disagg` (see the Cedana docs). Setting it back to `false` removes the
-webhook configuration and Service on the controller's next start. The RBAC it needs is part of
-the chart either way. This is disabled (`false`) by default.
-
-#### Dedicated Node for Controller
-
-To run the Cedana Controller exclusively on a specific node:
-
-- Taint the node to prevent general workloads:
-```bash
-kubectl taint node <node-name> dedicated=cedana-manager:NoSchedule
-```
-
-- Label the node to target it for scheduling:
-```bash
-kubectl label node <node-name> dedicated=cedana-manager
-```
-
-Helm values.yaml uses:
-- tolerations to allow scheduling on tainted nodes.
-- affinity to restrict placement to labeled nodes.
-
-**Note**: Do not forget to uncomment the tolerations and affinity code blocks before performing the helm install.
+- `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations and policies. Part of the built-in `view` role.
+- `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, and manage policies. Part of `edit`.
+- `cedana-admin`: everything, including checkpoint files. Part of `admin`, and bound to the group `cedana:admins`.
+- `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
 
 #### Shared Memory (SHM) Configuration
 
@@ -227,7 +178,7 @@ about it.
 
 - Daemonset requires privilege escalation for daemon container, and it updates the host directly with
   required dependencies and our cedana-daemon application.
-- Currently our controller requires access to all pods to be able to list, checkpoint and restore them.
+- The spoke requires access to all pods to be able to list, checkpoint and restore them.
 - SHM configuration requires privileged access to modify host filesystem and mount points.
 
 ### Uninstallation
