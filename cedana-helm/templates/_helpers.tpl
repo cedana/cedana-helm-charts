@@ -118,16 +118,6 @@ Image reference for a {repository, tag, digest} value, served through imageRegis
 {{- printf "%s-spoke" (include "cedana-helm.fullname" .) -}}
 {{- end }}
 
-{{/* The spoke's image; an empty tag follows the chart's appVersion (a release version gets its v). */}}
-{{- define "cedana-helm.spokeImage" -}}
-{{- $img := deepCopy .Values.spoke.image -}}
-{{- if not $img.tag -}}
-{{- $version := .Chart.AppVersion -}}
-{{- $_ := set $img "tag" (ternary (printf "v%s" $version) $version (regexMatch "^[0-9]" $version)) -}}
-{{- end -}}
-{{- include "cedana-helm.image" (list . $img) -}}
-{{- end }}
-
 {{- define "cedana-helm.registrySecretName" -}}
 {{- printf "%s-registry" (include "cedana-helm.fullname" .) -}}
 {{- end }}

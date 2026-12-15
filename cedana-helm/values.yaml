@@ -160,8 +160,9 @@ daemonHelper:
 # SubjectAccessReview against the cedana-viewer/editor/admin ClusterRoles (API group cedana.ai).
 spoke:
   image:
-    repository: cedana/cedana-propagator
-    tag: ""   # empty: the chart's appVersion
+    # Pinned by cedana-marshal to the chart's appVersion release.
+    repository: cedana/cedana-propagator-test
+    tag: main   # last release v2.0.4.11
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
   clusterName: ""

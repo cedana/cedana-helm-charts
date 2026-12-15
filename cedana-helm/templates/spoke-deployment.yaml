@@ -56,7 +56,7 @@ spec:
         fsGroup: 65532
       containers:
       - name: spoke
-        image: {{ include "cedana-helm.spokeImage" . }}
+        image: {{ include "cedana-helm.image" (list . .Values.spoke.image) }}
         imagePullPolicy: {{ .Values.spoke.image.imagePullPolicy }}
         command:
         - spoke
