@@ -18,9 +18,10 @@ metadata:
     app.kubernetes.io/part-of: cedana-helm
     {{- include "cedana-helm.labels" . | nindent 4 }}
 rules:
+# create: a restore starts a pod. delete: cancelling a restore removes the pod it started.
 - apiGroups: [""]
   resources: ["pods"]
-  verbs: ["get", "list", "watch", "create"]
+  verbs: ["get", "list", "watch", "create", "delete"]
 - apiGroups: [""]
   resources: ["nodes"]
   verbs: ["get", "list", "watch"]
