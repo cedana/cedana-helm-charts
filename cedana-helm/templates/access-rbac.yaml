@@ -37,6 +37,9 @@ rules:
   resources: ["checkpoints", "operations"]
   verbs: ["delete"]
 - apiGroups: ["cedana.ai"]
+  resources: ["checkpoints"]
+  verbs: ["update"]
+- apiGroups: ["cedana.ai"]
   resources: ["policies"]
   verbs: ["create", "update", "patch", "delete"]
 ---
