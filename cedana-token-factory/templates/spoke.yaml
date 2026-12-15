@@ -31,6 +31,10 @@ rules:
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["create", "delete", "patch"]
+  # An improvement loop's held-out gate tasks, read once per request (no watch).
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
   # The Infrastructure page: volumes of the spoke, Cedana and the models.
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
@@ -157,6 +161,13 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["create"]
+  # Improvement loop runners run here: each one's key, code, state volume and Deployment.
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps", "persistentvolumeclaims"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["list", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -237,6 +248,7 @@ spec:
             - serve
             - --cluster-id={{ required "Please provide --set clusterId=<cedana-helm's config.clusterId>" .Values.clusterId }}
             - --namespace={{ .Release.Namespace }}
+            - --loop-spoke-url=http://tokenfactory.{{ .Release.Namespace }}.svc:8090
             {{- with .Values.hub.url }}
             - --hub-url={{ . }}
             {{- end }}
