@@ -21,3 +21,7 @@ spec:
     port: 8091
     targetPort: grpc
     protocol: TCP
+  - name: webhook
+    port: 8443
+    targetPort: webhook
+    protocol: TCP

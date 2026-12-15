@@ -30,6 +30,11 @@ rules:
 - apiGroups: ["apps"]
   resources: ["replicasets"]
   verbs: ["get", "list", "watch"]
+# The spoke puts its CA into the webhook the API server calls it through.
+- apiGroups: ["admissionregistration.k8s.io"]
+  resources: ["mutatingwebhookconfigurations"]
+  resourceNames: [{{ include "cedana-helm.spokeName" . | quote }}]
+  verbs: ["get", "update"]
 # Callers' tokens and what they may do are checked with the cluster's own auth and RBAC.
 - apiGroups: ["authentication.k8s.io"]
   resources: ["tokenreviews"]
@@ -50,6 +55,43 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
+  name: {{ include "cedana-helm.spokeName" . }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "cedana-helm.spokeName" . }}
+  namespace: {{ .Release.Namespace }}
+---
+# The spoke publishes its CA for the helpers in a ConfigMap of its own namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["create"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]
+  verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
   name: {{ include "cedana-helm.spokeName" . }}
 subjects:
 - kind: ServiceAccount

@@ -63,6 +63,8 @@ spec:
         args:
         - --listen=:8090
         - --grpc-listen=:8091
+        - --webhook-listen=:8443
+        - --service={{ include "cedana-helm.spokeName" . }}
         - --data-dir=/var/lib/cedana-spoke
         - --auth={{ .Values.spoke.auth }}
         {{- with .Values.spoke.clusterId }}
@@ -83,6 +85,9 @@ spec:
           protocol: TCP
         - name: grpc
           containerPort: 8091
+          protocol: TCP
+        - name: webhook
+          containerPort: 8443
           protocol: TCP
         # The spoke has no health endpoint yet.
         readinessProbe:

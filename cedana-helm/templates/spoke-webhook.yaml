@@ -1,0 +1,36 @@
+# Declarative restore: the API server shows the spoke every new pod, and one that uses the cedana
+# runtime and names a checkpoint (the cedana.ai/checkpoint annotation) is started from the newest
+# checkpoint of that name. A spoke that cannot be reached never holds a pod back: the pod starts
+# fresh. The spoke fills in caBundle with its own CA.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+webhooks:
+- name: restore.cedana.ai
+  admissionReviewVersions: ["v1"]
+  sideEffects: NoneOnDryRun
+  failurePolicy: Ignore
+  timeoutSeconds: 5
+  reinvocationPolicy: Never
+  clientConfig:
+    service:
+      name: {{ include "cedana-helm.spokeName" . }}
+      namespace: {{ .Release.Namespace }}
+      port: 8443
+      path: /admit/pods
+  rules:
+  - operations: ["CREATE"]
+    apiGroups: [""]
+    apiVersions: ["v1"]
+    resources: ["pods"]
+  namespaceSelector:
+    matchExpressions:
+    - key: kubernetes.io/metadata.name
+      operator: NotIn
+      values: ["kube-system", {{ .Release.Namespace | quote }}]
