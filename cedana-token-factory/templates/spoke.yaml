@@ -277,6 +277,9 @@ spec:
             {{- with .Values.huggingface.endpoint }}
             - --hf-endpoint={{ . }}
             {{- end }}
+            {{- with .Values.models.sharedDir }}
+            - --shared-models-dir={{ . }}
+            {{- end }}
             {{- with .Values.engines.sglang.image }}
             - --sglang-image={{ . }}
             {{- end }}
