@@ -1,18 +1,9 @@
 dependencies:
-- name: prometheus
-  repository: https://prometheus-community.github.io/helm-charts
-  version: 25.21.0
-- name: vector
-  repository: https://helm.vector.dev
-  version: 0.34.0
-- name: dcgm-exporter
-  repository: https://nvidia.github.io/dcgm-exporter/helm-charts
-  version: 4.8.4
 - name: nvidia-device-plugin
   repository: https://nvidia.github.io/k8s-device-plugin
   version: 0.20.1
 - name: dynamo-platform
   repository: oci://nvcr.io/nvidia/ai-dynamo
   version: 1.6.2
-digest: sha256:fbea932fcedf826af68351876ad707bafb0d08be15b42c693b8af2dbdac09b03
-generated: "2026-12-16T06:14:35.767395464Z"
+digest: sha256:2c294da41eece85bb7ebd64db6863dcb00b19d992c179d15a59d502f88b4257e
+generated: "2026-12-16T09:02:24.339085985Z"
