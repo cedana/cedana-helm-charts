@@ -103,8 +103,11 @@ Image reference for a {repository, tag, digest} value, served through imageRegis
 {{- $root := index . 0 -}}
 {{- $img := index . 1 -}}
 {{- $repo := $img.repository -}}
-{{- with $root.Values.imageRegistry -}}
-{{- $repo = printf "%s/%s" . $repo -}}
+{{- /* A repository that already names a registry (quay.io/acme/x, localhost:5000/x) is a mirror: kept as is. */ -}}
+{{- $first := index (splitList "/" $repo) 0 -}}
+{{- $named := and (contains "/" $repo) (or (contains "." $first) (contains ":" $first) (eq $first "localhost")) -}}
+{{- if and $root.Values.imageRegistry (not $named) -}}
+{{- $repo = printf "%s/%s" $root.Values.imageRegistry $repo -}}
 {{- end -}}
 {{- if $img.digest -}}
 {{ $repo }}@{{ $img.digest }}
