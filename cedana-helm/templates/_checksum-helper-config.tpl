@@ -3,9 +3,6 @@
 
 {{- /* Direct values from .Values.config */ -}}
 {{- $configKeysFromValuesConfig := list
-  "clusterId"
-  "url"
-  "authToken"
   "address"
   "protocol"
   "checkpointDir"

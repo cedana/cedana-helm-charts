@@ -9,13 +9,6 @@ metadata:
     release: "{{ .Release.Name }}"
     heritage: "{{ .Release.Service }}"
 data:
-  {{- /* Read only by csx, which still reports to the old service; nothing else uses them. */}}
-  {{- with .Values.config.clusterId }}
-  cluster-id: {{ . | quote }}
-  {{- end }}
-  {{- with .Values.config.url }}
-  url: {{ . | quote }}
-  {{- end }}
   address: "{{ required "Please provide --set config.address=<daemon-address>" .Values.config.address }}"
   protocol: "{{ required "Please provide --set config.protocol=<daemon-protocol>" .Values.config.protocol }}"
   checkpoint-dir: "{{ .Values.config.checkpointDir }}"

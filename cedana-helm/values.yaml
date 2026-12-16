@@ -9,12 +9,6 @@ imageRegistry: registry.cedana.ai
 imagePullSecrets: []
 
 config:
-  # Only for csx, which still reports to the old Cedana URL. Nothing else reads them: a
-  # cluster is connected to Cedana by spoke.enrollment.
-  authToken:
-  url:
-  clusterId:
-
   # Specify the address to bind the daemon on (socket path for unix, host:port for tcp)
   #
   # For unix, the socket's directory is shared with the helper pods via hostPath,
