@@ -57,19 +57,8 @@ spec:
             - name: host-volume
               mountPath: /host
               readOnly: false
-          # CSX runs on the host and tells the spoke which checkpoints it has moved to NFS, through
-          # the node's helper, with the token the helper keeps on the host.
-          command: ["/bin/bash", "-c"]
-          args:
-            - |
-              until [ -s /host/run/cedana/door-token ]; do
-                echo "waiting for the helper's door"
-                sleep 5
-              done
-              export CEDANA_CSX_PROPAGATOR_AUTH_TOKEN="$(cat /host/run/cedana/door-token)"
-              # The script writes the token to the host's /etc/csx/csx.env: root's alone.
-              umask 077
-              exec bash scripts/install-k8s.sh
+          command: ["/bin/bash"]
+          args: ["scripts/install-k8s.sh"]
           env:
             - name: CEDANA_CSX_LOG_LEVEL
               valueFrom:
@@ -141,9 +130,6 @@ spec:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" . }}
                   key: csx-write-timeout
-            # The helper's door on the node (cedana's k8s.door)
-            - name: CEDANA_CSX_PROPAGATOR_URL
-              value: http://127.0.0.1:7373
             - name: CEDANA_CSX_INITIALIZATION_TIMEOUT
               valueFrom:
                 configMapKeyRef:
@@ -179,8 +165,9 @@ spec:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" . }}
                   key: csx-eager-cache
+            # Nothing takes CSX's events until the spoke embeds the CSX controller.
             - name: CEDANA_CSX_EVENTS_MODE
-              value: http
+              value: "none"
       volumes:
         - name: host-volume
           hostPath:
