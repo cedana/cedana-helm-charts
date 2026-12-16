@@ -67,6 +67,7 @@ spec:
         - --service={{ include "cedana-helm.spokeName" . }}
         - --data-dir=/var/lib/cedana-spoke
         - --auth={{ .Values.spoke.auth }}
+        - --telemetry-max-size={{ .Values.spoke.telemetry.maxSize }}
         {{- with .Values.spoke.clusterId }}
         - --cluster-id={{ . }}
         {{- end }}

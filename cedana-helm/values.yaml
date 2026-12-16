@@ -192,12 +192,18 @@ spoke:
     # Empty: Cedana Cloud's own URL, and the gateway it names for the organization.
     cloudUrl: ""
     gateway: ""
-  # The spoke's state, Token Factory's history included. Disabled, it lives in an emptyDir and is
-  # lost with the pod. Token Factory's captured calls take about 2 KB per thousand prompt tokens.
+  # The spoke's state, Token Factory's history and the nodes' logs and traces included. Disabled, it
+  # lives in an emptyDir and is lost with the pod. Token Factory's captured calls take about 2 KB per
+  # thousand prompt tokens.
   persistence:
     enabled: true
-    size: 1Gi
+    size: 4Gi
     storageClass: ""
+  # The nodes' logs and traces stay in the cluster, kept by the spoke for 30 days. maxSize is what
+  # they may take of the volume; past it the oldest hours go first. Keep it well under
+  # persistence.size.
+  telemetry:
+    maxSize: 2Gi
   extraArgs: []
   podAnnotations: {}
   resources: {}

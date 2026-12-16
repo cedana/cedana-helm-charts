@@ -15,7 +15,7 @@ metadata:
     {{- include "cedana-helm.labels" . | nindent 4 }}
 rules:
 - apiGroups: ["cedana.ai"]
-  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage",
+  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage", "logs",
     "models", "contracts", "consumers", "providers", "rollouts", "trainers"]
   verbs: ["get", "list", "watch"]
 ---
@@ -31,7 +31,7 @@ metadata:
     {{- include "cedana-helm.labels" . | nindent 4 }}
 rules:
 - apiGroups: ["cedana.ai"]
-  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage",
+  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage", "logs",
     "models", "contracts", "consumers", "providers", "rollouts", "trainers"]
   verbs: ["get", "list", "watch"]
 - apiGroups: ["cedana.ai"]

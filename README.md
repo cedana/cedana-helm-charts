@@ -118,15 +118,17 @@ To use an externally managed ServiceAccount, set `daemonHelper.serviceAccount.cr
 
 Each cluster runs one spoke. The helper on every node holds a gRPC stream open to it (port 8091),
 and it serves the cluster's API over HTTPS (8090) and gRPC (8091), with a certificate of its own CA (the `cedana-spoke-ca` ConfigMap), on the `cedana-spoke` Service.
-Its state is one file on a PersistentVolumeClaim (`spoke.persistence`); set
-`spoke.persistence.enabled=false` to keep it in an emptyDir instead. `spoke.storage` is the
+Its state is one file on a PersistentVolumeClaim (`spoke.persistence`, 4Gi); set
+`spoke.persistence.enabled=false` to keep it in an emptyDir instead. The nodes' logs and traces
+never leave the cluster: the spoke keeps them on the same volume for 30 days, within
+`spoke.telemetry.maxSize` (2Gi), the oldest hours deleted first. `spoke.storage` is the
 cluster's checkpoint storage (e.g. `s3://bucket/dir`); empty, each node keeps checkpoints in its
 own directory.
 
 Callers present a Kubernetes token, and RBAC on the API group `cedana.ai` decides what they may
 do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRoles:
 
-- `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations and policies. Part of the built-in `view` role.
+- `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies and logs. Part of the built-in `view` role.
 - `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, and manage policies. Part of `edit`.
 - `cedana-admin`: everything, including checkpoint files. Part of `admin`, and bound to the group `cedana:admins`.
 - `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
