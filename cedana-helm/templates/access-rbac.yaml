@@ -1,6 +1,8 @@
-# Who may use the spoke's API, by Kubernetes RBAC on the API group cedana.ai. Only policies are
-# real resources (so the same rule covers kubectl and the API); the rest are names. The names are fixed: they are the documented interface. viewer, editor and
-# admin aggregate into the built-in view, edit and admin roles.
+# Who may use the spoke's API, by Kubernetes RBAC on the API group cedana.ai. Policies and Token
+# Factory's models, contracts, consumers, providers, rollouts and trainers are real resources (so the
+# same rule covers kubectl and the API); the rest are names. The names are fixed: they are the
+# documented interface. viewer, editor and admin aggregate into the built-in view, edit and admin
+# roles.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -13,7 +15,8 @@ metadata:
     {{- include "cedana-helm.labels" . | nindent 4 }}
 rules:
 - apiGroups: ["cedana.ai"]
-  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage"]
+  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage",
+    "models", "contracts", "consumers", "providers", "rollouts", "trainers"]
   verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -28,7 +31,8 @@ metadata:
     {{- include "cedana-helm.labels" . | nindent 4 }}
 rules:
 - apiGroups: ["cedana.ai"]
-  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage"]
+  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage",
+    "models", "contracts", "consumers", "providers", "rollouts", "trainers"]
   verbs: ["get", "list", "watch"]
 - apiGroups: ["cedana.ai"]
   resources: ["checkpoints", "restores"]
@@ -42,6 +46,14 @@ rules:
 - apiGroups: ["cedana.ai"]
   resources: ["policies"]
   verbs: ["create", "update", "patch", "delete"]
+# Token Factory. Providers (spend and data-class approvals), consumers' keys and captured traces
+# are the admin's.
+- apiGroups: ["cedana.ai"]
+  resources: ["models", "contracts", "consumers", "rollouts", "trainers"]
+  verbs: ["create", "update", "patch", "delete"]
+- apiGroups: ["cedana.ai"]
+  resources: ["models/chat"]
+  verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

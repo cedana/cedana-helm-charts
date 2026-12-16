@@ -187,7 +187,8 @@ spoke:
     # Empty: Cedana Cloud's own URL, and the gateway it names for the organization.
     cloudUrl: ""
     gateway: ""
-  # The spoke's state (one bbolt file). Disabled, it lives in an emptyDir and is lost with the pod.
+  # The spoke's state, Token Factory's history included. Disabled, it lives in an emptyDir and is
+  # lost with the pod. Token Factory's captured calls take about 2 KB per thousand prompt tokens.
   persistence:
     enabled: true
     size: 1Gi
@@ -199,11 +200,99 @@ spoke:
   tolerations: []
   affinity: {}
 
-# Token Factory: nodes use the cedana-token-factory chart's in-cluster spoke as their URL instead of
-# config.url. See values-token-factory.yaml.
+# Token Factory: the spoke serves the cluster's models through Switchyard, an OpenAI-compatible
+# gateway, waking and parking them by demand from checkpoints. Models run on the NVIDIA Dynamo
+# platform (dynamo.enabled installs it). See values-token-factory.yaml.
 tokenFactory:
   enabled: false
-  namespace: cedana-token-factory
+  # Calls served under a contract with spec.capture are kept in full in the spoke's data volume.
+  # Reading them needs get on traces.cedana.ai (admin has it).
+  capture:
+    # Days captured calls are kept; 0 keeps the spoke's default, 30.
+    retentionDays: 30
+  # Hugging Face hub, or a mirror, the spoke and models read from.
+  huggingface:
+    # Weight downloads, config.json reads and hub search; empty is https://huggingface.co.
+    endpoint: ""
+    # An existing Secret holding a hub token, for hub search and config.json reads of gated or
+    # private repos. A model's weight download uses its own secret.
+    tokenSecret:
+      name: ""
+      key: token
+  # Engine images models run on; empty keeps the spoke's (Dynamo 1.6.2 runtimes from nvcr.io).
+  # From a mirror, list the same images under enginePrepull.images.
+  engines:
+    sglang:
+      image: ""
+    vllm:
+      image: ""
+  # A NetworkPolicy per model admits only Switchyard to its frontend, so callers can't skip the
+  # gateway's checks. Needs a CNI that enforces NetworkPolicy.
+  isolateModels: true
+  # URL governance events are posted to as CloudEvents (decisions, contract, consumer and key
+  # changes). Empty: they are only logged.
+  auditSink: ""
+  # USD per GPU-hour, for show-back.
+  gpuHourPrice: ""
+  switchyard:
+    # Where callers reach the gateway, shown in the catalog; the in-cluster service when unset.
+    publicURL: ""
+    replicaCount: 2 # one replica made killing the gateway pod an 18 s outage
+    image:
+      repository: cedana/cedana-switchyard-test
+      tag: main   # last release v0.3.3
+      digest: # ignores tag if set
+      imagePullPolicy: IfNotPresent
+    service:
+      type: ClusterIP
+      port: 4000
+      nodePort: # only used when type is NodePort
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {memory: 512Mi}
+    # Outside providers a contract can send requests to, by name. format: openai_chat,
+    # openai_responses or anthropic_messages. Keys come from an existing Secret.
+    providers: {}
+    #  openai: {format: openai_chat, baseURL: https://api.openai.com/v1, secret: {name: provider-keys, key: openai}}
+    #  anthropic: {format: anthropic_messages, baseURL: https://api.anthropic.com/v1, secret: {name: provider-keys, key: anthropic}}
+    # OTLP collector for Switchyard's traces and metrics, e.g. http://otel-collector.monitoring:4318.
+    otlpEndpoint: ""
+  # Pulls these onto GPU nodes at install so a first model start skips the pull. Nodes are those
+  # with nvidia.com/gpu.product (GPU feature discovery) unless nodeSelector is set.
+  enginePrepull:
+    images:
+      - nvcr.io/nvidia/ai-dynamo/sglang-runtime:1.6.2
+    nodeSelector: {}
+    # Only the standard GPU taint: tolerating everything parks pods Pending on dead or tainted nodes.
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+  # GPU utilization and memory per model come from a DCGM exporter. The spoke finds one the GPU
+  # Operator or NVIDIA's chart runs; enable this only on clusters without one.
+  dcgmExporter:
+    enabled: false
+    image:
+      repository: nvcr.io/nvidia/k8s/dcgm-exporter
+      tag: 4.5.2-4.8.1-ubuntu22.04
+      digest:
+      imagePullPolicy: IfNotPresent
+    nodeSelector: {}
+    tolerations:
+      - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+
+# Subchart: NVIDIA Dynamo platform, the operator Token Factory's models run on (it applies the
+# nvidia.com CRDs itself at start). 1.6.x discovers workers through the Kubernetes API and uses
+# TCP/ZMQ planes, so neither NATS nor etcd is installed.
+dynamo:
+  enabled: false
+  global:
+    grove:
+      # Runs every DGD as a Grove PodCliqueSet unless annotated nvidia.com/enable-grove=false.
+      install: false
 
 # Subchart: NVIDIA device plugin, for clusters without one (e.g. plain k3s).
 # GFD (with its NFD) labels GPU nodes, which the plugin and the DCGM exporter select on.

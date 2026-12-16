@@ -11,5 +11,8 @@ dependencies:
 - name: nvidia-device-plugin
   repository: https://nvidia.github.io/k8s-device-plugin
   version: 0.20.1
-digest: sha256:9422aef2460ce70439bded26475673258c22aec25860626a83d405d1e2dbaaa0
-generated: "2026-11-20T12:41:59.195330701-05:00"
+- name: dynamo-platform
+  repository: oci://nvcr.io/nvidia/ai-dynamo
+  version: 1.6.2
+digest: sha256:fbea932fcedf826af68351876ad707bafb0d08be15b42c693b8af2dbdac09b03
+generated: "2026-12-16T06:14:35.767395464Z"

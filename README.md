@@ -38,35 +38,26 @@ reachable.
 
 ### Token Factory
 
-Token Factory runs inference in the cluster with no hosted propagator: the `cedana-token-factory` chart
-(the spoke with its UI, the Switchyard gateway and the NVIDIA Dynamo platform) in
-`cedana-token-factory`, and `cedana-helm` with `values-token-factory.yaml`, which points the nodes
-at the spoke. Install `cedana-token-factory` first: node setup looks up its spoke Service.
-
-Checkpoints go through CSX, so every GPU node needs the same shared directory (e.g. an NFS
-mount) at `$SHARED_DIR`; on a single node any local directory works. `$TOKEN` is your Cedana API
-key and `$CEDANA_URL` your Cedana URL: nodes present the key to the spoke, and the two log in to
-`registry.cedana.ai`, which serves the private images. A released chart pins the plugins image;
-from main, set `config.pluginsImage.tag` to the tag of the cedana build the helper runs.
+Token Factory serves the cluster's models through Switchyard, an OpenAI-compatible gateway, and
+wakes and parks them by demand from checkpoints. The spoke runs it with `values-token-factory.yaml`,
+which also installs the NVIDIA Dynamo platform the models run on. A model wakes on any GPU node, so
+set `spoke.storage` to storage every node reaches.
 
 ```bash
-helm install cedana-token-factory ./cedana-token-factory -n cedana-token-factory --create-namespace \
-  --set clusterId=$CLUSTER_ID --set agentToken=$TOKEN --set url=$CEDANA_URL
-
 helm install cedana ./cedana-helm -n cedana-system --create-namespace \
-  -f cedana-helm/values-token-factory.yaml \
-  --set config.authToken=$TOKEN --set config.clusterId=$CLUSTER_ID --set csx.nfsPath=$SHARED_DIR \
-  --set config.url=$CEDANA_URL
+  -f cedana-helm/values-token-factory.yaml --set spoke.storage=s3://bucket/dir \
+  --set spoke.enrollment.token=$ENROLLMENT_TOKEN
 ```
 
-On k3s add `-f cedana-helm/values-k3s.yaml` to cedana-helm and
-`--set switchyard.service.type=NodePort --set switchyard.service.nodePort=30400` to
-cedana-token-factory; the gateway then listens on `http://<node IP>:30400`.
+On k3s add `-f cedana-helm/values-k3s.yaml` and
+`--set tokenFactory.switchyard.service.type=NodePort --set tokenFactory.switchyard.service.nodePort=30400`;
+the gateway then listens on `http://<node IP>:30400`.
 
-Behind a Hugging Face mirror or a private registry, set `huggingface.endpoint` and
-`engines.sglang.image` / `engines.vllm.image` on cedana-token-factory (list the same images under
-`enginePrepull.images`). `huggingface.tokenSecret.name` (key `huggingface.tokenSecret.key`,
-default `token`) names an existing Secret whose hub token the spoke uses for gated repos.
+Behind a Hugging Face mirror or a private registry, set `tokenFactory.huggingface.endpoint` and
+`tokenFactory.engines.sglang.image` / `tokenFactory.engines.vllm.image` (list the same images under
+`tokenFactory.enginePrepull.images`). `tokenFactory.huggingface.tokenSecret.name` (key
+`tokenFactory.huggingface.tokenSecret.key`, default `token`) names an existing Secret whose hub token
+the spoke uses for gated repos.
 
 ### Configuration Options
 

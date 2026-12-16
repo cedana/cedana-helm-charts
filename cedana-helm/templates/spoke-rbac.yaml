@@ -47,6 +47,42 @@ rules:
 - apiGroups: ["authorization.k8s.io"]
   resources: ["subjectaccessreviews"]
   verbs: ["create"]
+{{- if .Values.tokenFactory.enabled }}
+# Token Factory: its resources, which it reconciles and writes for its API.
+- apiGroups: ["cedana.ai"]
+  resources: ["models", "models/status", "contracts", "contracts/status", "consumers", "providers", "rollouts", "rollouts/status", "trainers", "trainers/status"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+# It applies their definitions at startup. Create can't be narrowed by name.
+- apiGroups: ["apiextensions.k8s.io"]
+  resources: ["customresourcedefinitions"]
+  resourceNames: ["models.cedana.ai", "contracts.cedana.ai", "consumers.cedana.ai", "providers.cedana.ai", "rollouts.cedana.ai", "trainers.cedana.ai"]
+  verbs: ["get", "patch"]
+- apiGroups: ["apiextensions.k8s.io"]
+  resources: ["customresourcedefinitions"]
+  verbs: ["create"]
+# The models it serves, through the Dynamo operator.
+- apiGroups: ["nvidia.com"]
+  resources: ["dynamographdeployments"]
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+# The Infrastructure page: volumes of the spoke, Cedana and the models.
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["list"]
+- apiGroups: ["events.k8s.io"]
+  resources: ["events"]
+  verbs: ["create", "patch"]
+# One per model: only Switchyard may reach its frontend. One per Trainer: only the spoke.
+- apiGroups: ["networking.k8s.io"]
+  resources: ["networkpolicies"]
+  verbs: ["get", "create", "patch"]
+# One Deployment and Service per Trainer, applied server-side.
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "create", "patch"]
+- apiGroups: [""]
+  resources: ["services"]
+  verbs: ["get", "create", "patch"]
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -84,6 +120,19 @@ rules:
   resources: ["configmaps"]
   resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]
   verbs: ["get", "update"]
+{{- if .Values.tokenFactory.enabled }}
+# Token Factory's API keys. It adds its own `ui` key; create can't name a Secret.
+- apiGroups: [""]
+  resources: ["secrets"]
+  resourceNames: ["tokenfactory-keys"]
+  verbs: ["get", "patch"]
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["create"]
+- apiGroups: [""]
+  resources: ["events"]
+  verbs: ["create", "patch"]
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

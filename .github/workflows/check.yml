@@ -28,8 +28,7 @@ jobs:
       - name: Lint helm chart
         run: |
           helm lint cedana-helm
-          helm dependency build cedana-token-factory
-          helm lint cedana-token-factory --set clusterId=ci --set agentToken=ci
+          helm lint cedana-helm -f cedana-helm/values-token-factory.yaml
 
   version:
     name: Version
@@ -48,6 +47,4 @@ jobs:
 
       - name: Check helm versions
         run: |
-          for c in cedana-helm cedana-token-factory; do
-            grep -qxF "version: ${{ steps.version.outputs.VERSION }}" $c/Chart.yaml || { echo "update the version field in $c/Chart.yaml"; exit 1; }
-          done
+          grep -qxF "version: ${{ steps.version.outputs.VERSION }}" cedana-helm/Chart.yaml || { echo "update the version field in cedana-helm/Chart.yaml"; exit 1; }

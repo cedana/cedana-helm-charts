@@ -58,7 +58,7 @@ jobs:
     if: inputs.dockerhub
     strategy:
       matrix:
-        chart: [cedana-helm, cedana-token-factory]
+        chart: [cedana-helm]
     steps:
       - uses: actions/checkout@v4
 

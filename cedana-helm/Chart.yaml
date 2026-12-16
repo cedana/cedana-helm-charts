@@ -25,3 +25,8 @@ dependencies:
     version: "0.20.1"
     repository: "https://nvidia.github.io/k8s-device-plugin"
     condition: nvidiaDevicePlugin.enabled
+  - name: dynamo-platform
+    alias: dynamo
+    version: "1.6.2"
+    repository: "oci://nvcr.io/nvidia/ai-dynamo"
+    condition: dynamo.enabled

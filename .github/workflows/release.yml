@@ -66,10 +66,8 @@ jobs:
           VALUES=cedana-helm/values.yaml
           fail=0
 
-          images=$(for f in "$VALUES" cedana-token-factory/values.yaml; do
-            # An empty tag is an optional image left off (e.g. config.pluginsImage); the chart won't pull it.
-            yq -r '.. | select(tag == "!!map" and has("repository") and has("tag")) | select(.repository | test("^cedana/")) | select(.tag != "" and .tag != null) | .repository + ":" + .tag' "$f"
-          done)
+          # An empty tag is an optional image left off (e.g. config.pluginsImage); the chart won't pull it.
+          images=$(yq -r '.. | select(tag == "!!map" and has("repository") and has("tag")) | select(.repository | test("^cedana/")) | select(.tag != "" and .tag != null) | .repository + ":" + .tag' "$VALUES")
           images="$images cedana/cedana-propagator:v$(yq -r .appVersion cedana-helm/Chart.yaml)"
           for image in $images; do
             # A released chart pins release images: no -test repository, no branch tag
