@@ -67,6 +67,8 @@ spec:
                 sleep 5
               done
               export CEDANA_CSX_PROPAGATOR_AUTH_TOKEN="$(cat /host/run/cedana/door-token)"
+              # The script writes the token to the host's /etc/csx/csx.env: root's alone.
+              umask 077
               exec bash scripts/install-k8s.sh
           env:
             - name: CEDANA_CSX_LOG_LEVEL
