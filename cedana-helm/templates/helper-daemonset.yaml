@@ -289,6 +289,10 @@ spec:
                 configMapKeyRef:
                   name: {{ template "cedana-helm.configMapName" . }}
                   key: plugins-gpu-version
+            {{- if .Values.daemonHelper.gpuDriverWaitSeconds }}
+            - name: CEDANA_GPU_DRIVER_WAIT_SECONDS
+              value: {{ .Values.daemonHelper.gpuDriverWaitSeconds | quote }}
+            {{- end }}
             - name: CEDANA_PLUGINS_STREAMER_VERSION
               valueFrom:
                 configMapKeyRef:

@@ -245,6 +245,9 @@ spec:
             - --gpu-hour-price={{ . }}
             {{- end }}
             - --capture-retention-days={{ .Values.capture.retentionDays }}
+            {{- with .Values.spoke.growPools }}
+            - --grow-pools={{ join "," . }}
+            {{- end }}
           env:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:

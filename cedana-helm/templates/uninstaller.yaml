@@ -25,8 +25,16 @@ spec:
       serviceAccountName: {{ include "cedana-helm.fullname" . }}-uninstaller-sa
       hostPID: true
       hostIPC: true
+      # Cleans up every node the helper ran on, and no other: it schedules as the helper does.
+      {{- with .Values.daemonHelper.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.daemonHelper.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.daemonHelper.tolerations }}
-      # Cleans up every node the helper ran on, so it tolerates what the helper tolerates.
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

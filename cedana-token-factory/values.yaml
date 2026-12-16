@@ -25,6 +25,11 @@ spoke:
   # singlomers Model sets spec.image.
   singlomers:
     image:
+  # Accelerator resources whose node pools an autoscaler grows from 0 nodes: nvidia.com/gpu,
+  # google.com/tpu. A model of one wakes with no node there: its pod waits for the new node. A
+  # resource not listed is a fixed pool, where a model wakes only on a node that has room. See
+  # values-scale-to-zero.yaml.
+  growPools: []
   # The SQLite file of usage rollups, decisions, starts and GPU history; every table has a retention.
   storage:
     size: 1Gi
@@ -90,6 +95,10 @@ enginePrepull:
     - key: nvidia.com/gpu
       operator: Exists
       effect: NoSchedule
+  # More than 1 pool: a DaemonSet cedana-engine-prepull-<name> for each, and images, nodeSelector
+  # and tolerations above are not used. A pool has name, images, nodeSelector and tolerations. With
+  # no nodeSelector it takes the nodes with nvidia.com/gpu.product.
+  pools: []
 
 # Metrics are served for Prometheus on both pods (prometheus.io/* annotations): the spoke's on
 # :8080/metrics, Switchyard's on :4000/metrics.

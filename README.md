@@ -121,6 +121,60 @@ GKE is expected to add the taint `nvidia.com/gpu=present:NoSchedule` to the GPU 
 if it does not, add `--node-taints nvidia.com/gpu=present:NoSchedule`. On a regional cluster
 `--min-nodes` counts per zone.
 
+### Scale to Zero with Token Factory
+
+Three overlays set Token Factory up for GPU and TPU node pools that the Cluster Autoscaler of Google
+Kubernetes Engine (GKE) Standard grows from 0 nodes:
+
+| File | Chart | What it sets |
+|------|-------|--------------|
+| `cedana-token-factory/values-scale-to-zero.yaml` | `cedana-token-factory` | `spoke.growPools`, so a model wakes with no node and its pod waits for the new node; 1 engine prepull DaemonSet for each pool |
+| `cedana-helm/values-token-factory-scale-to-zero.yaml` | `cedana-helm` | Pinned builds, Cedana on accelerator nodes only, the NVIDIA driver wait, the Filestore mount |
+| `cedana-helm/values-token-factory-scale-to-zero-tpu.yaml` | `cedana-helm` | The builds a TPU node on Container-Optimized OS needs, on top of the one above |
+
+The node pools must follow this contract:
+
+| Item | GPU pool (Ubuntu) | TPU pool (Container-Optimized OS, single-host slice) |
+|------|-------------------|-------------------------------------------------------|
+| Pool size | `--enable-autoscaling --min-nodes 0 --max-nodes N` | `--num-nodes 0 --enable-autoscaling --total-min-nodes 0 --total-max-nodes N --location-policy ANY` |
+| Taint | `nvidia.com/gpu=present:NoSchedule` | `google.com/tpu=present:NoSchedule` (GKE sets it) |
+| Labels | `--node-labels cedana.ai/ready=true,gke-no-default-nvidia-gpu-device-plugin=true` with the GPU Operator | `--node-labels cedana.ai/ready=true` |
+| One accelerator type | 1 machine type and 1 accelerator type per pool | 1 machine type and 1 topology per pool |
+| System pool | At least 1 node, with no Cedana DaemonSet on it | Same |
+
+The autoscaler reads the labels of a pool while it has 0 nodes, and a node that it adds has them from
+its start. `cedana.ai/ready=true` on the pool tells the autoscaler that the new node can take a pod of
+runtime class `cedana`. The controller removes the label from a new node, and sets it again once the
+helper and the health check have been Ready for 30 s and the node offers its GPU or TPU. This needs
+the cedana-controller build that the overlay names.
+
+Cedana runs only on nodes with `cloud.google.com/gke-accelerator`,
+`cloud.google.com/gke-tpu-accelerator` or `cedana.ai/enabled=true`. On a GPU node the helper waits up
+to `daemonHelper.gpuDriverWaitSeconds` (540 s) for the NVIDIA driver, which the GPU Operator installs
+after the node joins.
+
+`csx.nfsServer` is a Filestore instance, e.g. `10.0.0.2:/share`. The CSX pod mounts it at
+`csx.nfsPath` (`/var/lib/cedana-csx`, writable on both OSes) with the node's own NFS client. On Ubuntu
+it installs `nfs-common` when the node has none; on Container-Optimized OS it makes sure `rpc.statd`
+runs. Model and Trainer pods carry `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"`, so the
+autoscaler removes only a node that a park emptied.
+
+```bash
+helm upgrade --install cedana-token-factory ./cedana-token-factory -n cedana-token-factory --create-namespace \
+  -f cedana-token-factory/values-scale-to-zero.yaml \
+  --set clusterId=$CLUSTER_ID --set agentToken=$TOKEN --set url=$CEDANA_URL
+
+helm upgrade --install cedana ./cedana-helm -n cedana-system --create-namespace \
+  -f cedana-helm/values-token-factory.yaml -f cedana-helm/values-token-factory-scale-to-zero.yaml \
+  --set config.authToken=$TOKEN --set config.clusterId=$CLUSTER_ID --set config.url=$CEDANA_URL \
+  --set csx.nfsServer=$NFS_SHARE
+```
+
+For a TPU pool add `-f cedana-helm/values-token-factory-scale-to-zero-tpu.yaml` and set
+`config.pluginsImage` to a plugins image that has the `tpu` plugin. A gateway in front of Switchyard
+must hold a request longer than the longest `wakeTimeout` of your contracts (on GKE, the
+`GCPBackendPolicy` timeout).
+
 ### Configuration Options
 
 #### CRIU Device Plugins

@@ -1,0 +1,22 @@
+# Token Factory on node pools that an autoscaler grows from 0 nodes, on top of the chart's values.
+# The node pools must follow the pool contract in the README ("Scale to Zero with Token Factory").
+#   helm upgrade --install cedana-token-factory ./cedana-token-factory -n cedana-token-factory --create-namespace \
+#     -f cedana-token-factory/values-scale-to-zero.yaml \
+#     --set clusterId=$CLUSTER_ID --set agentToken=$TOKEN --set url=$CEDANA_URL
+spoke:
+  # A model of these resources wakes with no node: its pod waits while the autoscaler adds one.
+  # Remove a resource whose pool has a fixed size.
+  growPools: [nvidia.com/gpu, google.com/tpu]
+
+# The image pull starts when a node joins, in parallel with the Cedana install. One DaemonSet for
+# each pool, on the nodes of that pool only. Set each nodeSelector to the accelerator of your pool.
+enginePrepull:
+  pools:
+    - name: gpu
+      images: [nvcr.io/nvidia/ai-dynamo/sglang-runtime:1.6.2]
+      nodeSelector: {cloud.google.com/gke-accelerator: nvidia-tesla-a100}
+      tolerations: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
+    - name: tpu
+      images: []   # set by the site: the TPU image of its singlomers Model. Empty: no DaemonSet.
+      nodeSelector: {cloud.google.com/gke-tpu-accelerator: tpu-v5-lite-podslice}
+      tolerations: [{key: google.com/tpu, operator: Exists, effect: NoSchedule}]
