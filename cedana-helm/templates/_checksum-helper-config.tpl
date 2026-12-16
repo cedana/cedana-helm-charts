@@ -28,7 +28,7 @@
   "gpuMemRingBufSize"
   "pluginsBuilds"
   "pluginsCriuVersion"
-  "pluginsContainerdRuntimeVersion"
+  "pluginsOciRuntimeVersion"
   "pluginsGpuVersion"
   "pluginsStreamerVersion"
   "pluginsCriuNvidiaDev"

@@ -75,10 +75,10 @@ config:
   pluginsCriuVersion: criu-dev              # last release v4.3-cedana.01
   pluginsCriuNvidiaDev: true
   pluginsCriuInfiniband: true
-  pluginsContainerdRuntimeVersion: cedana   # last release v0.8.11
+  pluginsOciRuntimeVersion: main            # last release v0.0.1
   pluginsGpuVersion: main                   # last release v0.8.15
   pluginsStreamerVersion: main              # last release v0.1.6
-  # The node plugins (criu, GPU, shim, streamer) as one image, pulled through imageRegistry and
+  # The node plugins (criu, GPU, OCI runtime, streamer) as one image, pulled through imageRegistry and
   # installed from the node. Set, it overrides the plugin versions above; empty, each plugin is
   # downloaded at its version from Cedana Cloud's registry, through the spoke.
   pluginsImage:

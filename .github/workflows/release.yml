@@ -94,7 +94,7 @@ jobs:
             criu=$(yq -r .config.pluginsCriuVersion "$VALUES")
             libcedana-gpu.so=$(yq -r .config.pluginsGpuVersion "$VALUES")
             cedana-image-streamer=$(yq -r .config.pluginsStreamerVersion "$VALUES")
-            cedana-shim-runc-v2=$(yq -r .config.pluginsContainerdRuntimeVersion "$VALUES")"
+            cedana-oci-runtime=$(yq -r .config.pluginsOciRuntimeVersion "$VALUES")"
           for plugin in $plugins; do
             file=${plugin%%=*}
             version=${plugin#*=}

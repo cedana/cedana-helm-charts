@@ -196,11 +196,11 @@ spec:
                 configMapKeyRef:
                   name: {{ template "cedana-helm.configMapName" . }}
                   key: plugins-criu-version
-            - name: CEDANA_PLUGINS_CONTAINERD_RUNTIME_VERSION
+            - name: CEDANA_PLUGINS_OCI_RUNTIME_VERSION
               valueFrom:
                 configMapKeyRef:
                   name: {{ template "cedana-helm.configMapName" . }}
-                  key: plugins-containerd-runtime-version
+                  key: plugins-oci-runtime-version
             - name: CEDANA_PLUGINS_GPU_VERSION
               valueFrom:
                 configMapKeyRef:

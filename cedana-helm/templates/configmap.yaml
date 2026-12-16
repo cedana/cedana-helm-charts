@@ -38,7 +38,7 @@ data:
   gpu-mem-ring-buf-size: "{{ .Values.config.gpuMemRingBufSize }}"
   plugins-builds: "{{ .Values.config.pluginsBuilds }}"
   plugins-criu-version: "{{ .Values.config.pluginsCriuVersion }}"
-  plugins-containerd-runtime-version: "{{ .Values.config.pluginsContainerdRuntimeVersion }}"
+  plugins-oci-runtime-version: "{{ .Values.config.pluginsOciRuntimeVersion }}"
   plugins-gpu-version: "{{ .Values.config.pluginsGpuVersion }}"
   plugins-streamer-version: "{{ .Values.config.pluginsStreamerVersion }}"
   plugins-criu-nvidia-dev: "{{ .Values.config.pluginsCriuNvidiaDev }}"
