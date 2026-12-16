@@ -181,9 +181,9 @@ spec:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" . }}
                   key: csx-eager-cache
-            # No broker in a Token Factory cluster: events go to the spoke over HTTP.
+            # Nothing takes CSX's events: the spoke learns of checkpoints from its operations.
             - name: CEDANA_CSX_EVENTS_MODE
-              value: {{ ternary "http" "rmq" .Values.tokenFactory.enabled | quote }}
+              value: "none"
       volumes:
         - name: host-volume
           hostPath:
