@@ -145,14 +145,11 @@ spec:
         - name: webhook
           containerPort: 8443
           protocol: TCP
-        # The spoke has no health endpoint yet.
         readinessProbe:
-          tcpSocket:
-            port: http
+          httpGet: {path: /healthz, port: http, scheme: HTTPS}
           periodSeconds: 10
         livenessProbe:
-          tcpSocket:
-            port: http
+          httpGet: {path: /healthz, port: http, scheme: HTTPS}
           initialDelaySeconds: 15
           periodSeconds: 20
         {{- with .Values.spoke.resources }}

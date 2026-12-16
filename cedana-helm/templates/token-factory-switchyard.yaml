@@ -9,7 +9,9 @@ data:
     schema_version = 1
 
     [token_factory]
-    url = "http://{{ include "cedana-helm.spokeName" . }}.{{ .Release.Namespace }}.svc:8090"
+    url = "https://{{ include "cedana-helm.spokeName" . }}.{{ .Release.Namespace }}.svc:8090"
+    # The spoke's own CA, which it publishes in the ConfigMap <spoke>-ca.
+    ca_file = "/etc/cedana-spoke/ca.crt"
     {{- $envs := dict }}
     {{- range $name, $p := .Values.tokenFactory.switchyard.providers }}
     {{- $env := printf "PROVIDER_KEY_%s" ($name | upper | replace "-" "_") }}
@@ -102,10 +104,17 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /etc/switchyard
+            - name: spoke-ca
+              mountPath: /etc/cedana-spoke
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: switchyard-config
+        # Created by the spoke when it first starts: the pod waits for it.
+        - name: spoke-ca
+          configMap:
+            name: {{ include "cedana-helm.spokeName" . }}-ca
 {{- if gt (int .Values.tokenFactory.switchyard.replicaCount) 1 }}
 ---
 apiVersion: policy/v1

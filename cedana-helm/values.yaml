@@ -156,7 +156,8 @@ daemonHelper:
   setupEnv: production
 
 # The spoke: one per cluster. The helper on every node holds a gRPC stream open to it, and it serves
-# the cluster's API (HTTP on 8090, gRPC on 8091), checking callers with Kubernetes TokenReview and
+# the cluster's API (HTTPS on 8090, gRPC on 8091, both with a certificate of its own CA, published in
+# the ConfigMap <spoke>-ca), checking callers with Kubernetes TokenReview and
 # SubjectAccessReview against the cedana-viewer/editor/admin ClusterRoles (API group cedana.ai).
 spoke:
   image:

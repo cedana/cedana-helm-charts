@@ -117,7 +117,7 @@ To use an externally managed ServiceAccount, set `daemonHelper.serviceAccount.cr
 #### Spoke
 
 Each cluster runs one spoke. The helper on every node holds a gRPC stream open to it (port 8091),
-and it serves the cluster's API over HTTP (8090) and gRPC (8091) on the `cedana-spoke` Service.
+and it serves the cluster's API over HTTPS (8090) and gRPC (8091), with a certificate of its own CA (the `cedana-spoke-ca` ConfigMap), on the `cedana-spoke` Service.
 Its state is one file on a PersistentVolumeClaim (`spoke.persistence`); set
 `spoke.persistence.enabled=false` to keep it in an emptyDir instead. `spoke.storage` is the
 cluster's checkpoint storage (e.g. `s3://bucket/dir`); empty, each node keeps checkpoints in its
