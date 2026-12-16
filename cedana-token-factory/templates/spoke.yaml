@@ -280,6 +280,9 @@ spec:
             {{- with .Values.models.sharedDir }}
             - --shared-models-dir={{ . }}
             {{- end }}
+            {{- with .Values.models.trainerStableIdDir }}
+            - --trainer-stable-id-dir={{ . }}
+            {{- end }}
             {{- with .Values.engines.sglang.image }}
             - --sglang-image={{ . }}
             {{- end }}

@@ -44,6 +44,9 @@ models:
   # /var/lib/cedana/models, so a trained model serves from any node and a Trainer wakes on any
   # free GPU. Empty keeps them on each node.
   sharedDir: ""
+  # A host directory holding libstableid.so (Cedana's stable-id shim). Trainers that park
+  # preload it so their SQLite database keeps one lock table across a restore. Empty: none.
+  trainerStableIdDir: ""
 
 huggingface:
   # Weight downloads, config.json reads and the UI's hub search; empty is https://huggingface.co.
