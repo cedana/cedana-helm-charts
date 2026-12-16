@@ -75,6 +75,9 @@ spec:
             - name: host-volume
               mountPath: /host
               readOnly: false
+              # A mount the host makes after the helper starts, such as the driver root of the GPU
+              # Operator at /run/nvidia/driver, must show here: setup waits for it.
+              mountPropagation: HostToContainer
             {{- with include "cedana-helm.daemonSocketDir" . }}
             - name: daemon-socket
               mountPath: {{ . }}
