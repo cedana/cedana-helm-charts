@@ -185,6 +185,10 @@ spoke:
     # Let the organization's people reach this cluster through its gateway (the hosted URL).
     # The cluster dials out; nothing dials in.
     remoteControl: false
+    # With remoteControl, let Cedana's staff read (never change) this cluster through the gateway
+    # to debug it, as the group cedana:support bound to cedana-viewer. They need a short-lived token
+    # Cedana Cloud gives them for the organization.
+    support: true
     # Empty: Cedana Cloud's own URL, and the gateway it names for the organization.
     cloudUrl: ""
     gateway: ""
