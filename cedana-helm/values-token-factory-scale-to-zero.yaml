@@ -18,9 +18,10 @@ config:
   pluginsImage: {repository: cedana/cedana-plugins, tag: "v0.9.415"}
 
 daemonHelper:
-  # cedana efb62062, the build with the NVIDIA driver wait. A release tag replaces it when one
-  # has the change.
-  image: {repository: cedana/cedana-helper-test, tag: efb620622c853f9d3d131780e82fbf3d9d978dac}
+  # The build of cedana PR #1019 (the NVIDIA driver wait): CI tags a pull request's build with
+  # the merge commit of the PR, here efb62062 on 2645756a. A release tag replaces it when one has
+  # the change.
+  image: {repository: cedana/cedana-helper-test, tag: d9728f006faedef258b5af312745a1e29743c372}
   # A new GPU node runs the helper before its driver is there. Below startupTimeoutSeconds (600).
   gpuDriverWaitSeconds: 540
   # Cedana runs on accelerator nodes only, and on a node the operator labels by hand. The health
@@ -38,9 +39,10 @@ daemonHelper:
 
 controllerManager:
   manager:
-    # cedana-controller c1ed21b0: the ready label follows a node that joins, and waits for the
-    # GPU or TPU of the node. A release tag replaces it when one has the change.
-    image: {repository: cedana/cedana-controller-test, tag: c1ed21b08b77bad6e89afa778b31e6c628bc05b1}
+    # The build of cedana-controller PR #237: the ready label follows a node that joins, and
+    # waits for the GPU or TPU of the node. The tag is the merge commit of the PR (58250447 on
+    # 92a9db3). A release tag replaces it when one has the change.
+    image: {repository: cedana/cedana-controller-test, tag: 7afd3071bcdd65ea428c49aaf8a3284cdc3a273a}
 
 dynamoWatcher:
   image: {repository: cedana/cedana-dynamo-watcher, tag: v0.7.10}
