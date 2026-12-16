@@ -27,7 +27,16 @@ rules:
   verbs: ["get", "list", "watch"]
 - apiGroups: [""]
   resources: ["namespaces"]
-  verbs: ["get"]
+  verbs: ["get", "list"]
+# The spoke publishes its CA in a ConfigMap of every namespace, as Kubernetes does with
+# kube-root-ca.crt: the helpers mount it, and so can any pod that calls the spoke over TLS.
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["create"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]
+  verbs: ["get", "update"]
 - apiGroups: ["apps"]
   resources: ["replicasets"]
   verbs: ["get", "list", "watch"]
@@ -102,7 +111,6 @@ subjects:
   name: {{ include "cedana-helm.spokeName" . }}
   namespace: {{ .Release.Namespace }}
 ---
-# The spoke publishes its CA for the helpers in a ConfigMap of its own namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -113,13 +121,6 @@ metadata:
     app.kubernetes.io/part-of: cedana-helm
     {{- include "cedana-helm.labels" . | nindent 4 }}
 rules:
-- apiGroups: [""]
-  resources: ["configmaps"]
-  verbs: ["create"]
-- apiGroups: [""]
-  resources: ["configmaps"]
-  resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]
-  verbs: ["get", "update"]
 {{- if .Values.tokenFactory.enabled }}
 # Token Factory's API keys. It adds its own `ui` key; create can't name a Secret.
 - apiGroups: [""]
