@@ -1,0 +1,136 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: switchyard-config
+  labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
+data:
+  config.toml: |
+    schema_version = 1
+
+    [token_factory]
+    url = "http://tokenfactory.{{ .Release.Namespace }}.svc:8090"
+    {{- $envs := dict }}
+    {{- range $name, $p := .Values.switchyard.providers }}
+    {{- $env := printf "PROVIDER_KEY_%s" ($name | upper | replace "-" "_") }}
+    {{- if hasKey $envs $env }}
+    {{- fail (printf "switchyard.providers %s and %s both map to env %s; rename one" (get $envs $env) $name $env) }}
+    {{- end }}
+    {{- $_ := set $envs $env $name }}
+
+    [llm_clients.{{ $name }}]
+    format = {{ $p.format | quote }}
+    base_url = {{ $p.baseURL | quote }}
+    {{- if $p.secret }}
+    api_key_env = "PROVIDER_KEY_{{ $name | upper | replace "-" "_" }}"
+    {{- end }}
+    {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: switchyard
+  labels:
+    app: switchyard
+    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.switchyard.replicaCount }}
+  selector:
+    matchLabels: {app: switchyard}
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "4000"
+        prometheus.io/path: /metrics
+      labels:
+        app: switchyard
+        {{- include "cedana-token-factory.labels" . | nindent 8 }}
+    spec:
+      # 30 s for in-flight requests to finish, then up to 10 s to send their usage to the spoke.
+      terminationGracePeriodSeconds: 45
+      {{- include "cedana-token-factory.imagePullSecrets" . | nindent 6 }}
+      {{- if gt (int .Values.switchyard.replicaCount) 1 }}
+      # Replicas on different nodes, so losing one node never takes the gateway down.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels: {app: switchyard}
+      {{- end }}
+      containers:
+        - name: switchyard
+          image: {{ include "cedana-token-factory.image" (list $ .Values.switchyard.image) }}
+          imagePullPolicy: {{ .Values.switchyard.image.imagePullPolicy }}
+          args: ["--config", "/etc/switchyard/config.toml"]
+          ports:
+            - name: http
+              containerPort: 4000
+          env:
+            - name: TOKENFACTORY_GATEWAY_TOKEN
+              valueFrom:
+                secretKeyRef: {name: tokenfactory-gateway, key: token}
+            {{- with .Values.observability.otlpEndpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ . | quote }}
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: otlp
+            - name: OTEL_SERVICE_NAME
+              value: switchyard
+            {{- end }}
+            {{- range $name, $p := .Values.switchyard.providers }}
+            {{- if $p.secret }}
+            - name: PROVIDER_KEY_{{ $name | upper | replace "-" "_" }}
+              valueFrom:
+                secretKeyRef: {name: {{ $p.secret.name }}, key: {{ $p.secret.key }}}
+            {{- end }}
+            {{- end }}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources: {{- toYaml .Values.switchyard.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/switchyard
+      volumes:
+        - name: config
+          configMap:
+            name: switchyard-config
+{{- if gt (int .Values.switchyard.replicaCount) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: switchyard
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: switchyard}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: switchyard
+  labels:
+    app: switchyard
+    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.switchyard.service.type }}
+  selector: {app: switchyard}
+  ports:
+    - name: http
+      port: {{ .Values.switchyard.service.port }}
+      targetPort: http
+      {{- if and (eq .Values.switchyard.service.type "NodePort") .Values.switchyard.service.nodePort }}
+      nodePort: {{ .Values.switchyard.service.nodePort }}
+      {{- end }}

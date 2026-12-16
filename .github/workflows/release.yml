@@ -66,10 +66,19 @@ jobs:
           VALUES=cedana-helm/values.yaml
           fail=0
 
-          images=$(yq -r '.. | select(tag == "!!map" and has("repository") and has("tag")) | select(.repository | test("^cedana/")) | .repository + ":" + .tag' "$VALUES")
+          images=$(for f in "$VALUES" cedana-token-factory/values.yaml; do
+            # An empty tag is an optional image left off (e.g. config.pluginsImage); the chart won't pull it.
+            yq -r '.. | select(tag == "!!map" and has("repository") and has("tag")) | select(.repository | test("^cedana/")) | select(.tag != "" and .tag != null) | .repository + ":" + .tag' "$f"
+          done)
           images="$images cedana/cedana-propagator:v$(yq -r .appVersion cedana-helm/Chart.yaml)"
           for image in $images; do
-            if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            # A released chart pins release images: no -test repository, no branch tag
+            repository=${image%:*}
+            tag=${image##*:}
+            if [[ "$repository" == *-test || "$tag" != v* ]]; then
+              echo "::error::$image isn't a release image"
+              fail=1
+            elif docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
               echo "Found $image"
             else
               echo "::error::$image doesn't exist"
