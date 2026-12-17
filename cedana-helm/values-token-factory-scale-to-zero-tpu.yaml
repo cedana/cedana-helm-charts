@@ -1,0 +1,18 @@
+# A TPU node pool on Container-Optimized OS, on top of values-token-factory-scale-to-zero.yaml: the
+# builds that have the TPU plugin and the paths of Container-Optimized OS. No release has them yet.
+#   helm upgrade --install cedana ./cedana-helm -n cedana-system --create-namespace \
+#     -f cedana-helm/values-token-factory.yaml -f cedana-helm/values-token-factory-scale-to-zero.yaml \
+#     -f cedana-helm/values-token-factory-scale-to-zero-tpu.yaml \
+#     --set config.pluginsImage.repository=$PLUGINS_REPO --set config.pluginsImage.digest=$PLUGINS_DIGEST ...
+# You must set config.pluginsImage to a plugins image that has the tpu plugin (libcedana-pjrt.so and
+# cedana-pjrt-worker). The helper of values-token-factory-scale-to-zero.yaml is a build of the
+# cedana TPU branch, so the GPU and the TPU nodes run 1 helper.
+config:
+  pluginsImage: {repository: cedana/cedana-plugins-test, tag: "", digest: ""}
+
+csx:
+  # cedana/csx e02264b: the installer paths of Container-Optimized OS.
+  image:
+    repository: cedana/cedana-csx-test
+    tag: feat-singlomer-tpu
+    digest: sha256:a0f063b982175cef196a38c7dac8c86f6f9c92533bf5912d1e7d55ffcb09826f

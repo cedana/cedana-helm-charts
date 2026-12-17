@@ -151,6 +151,10 @@ daemonHelper:
   # Setup (host checks, plugin downloads, containerd and kubelet restarts) runs before the daemon
   # answers the startup probe: on a fresh node it can take minutes
   startupTimeoutSeconds: 600
+  # Seconds the helper waits for the NVIDIA driver on a node that has an NVIDIA device.
+  # 0: no wait. Set it below startupTimeoutSeconds on a pool that installs its driver after
+  # the node joins (GPU Operator on a pool that grows from 0).
+  gpuDriverWaitSeconds: 0
   # ENV on the helper. Any value other than "production" skips its containerd and kubelet setup.
   setupEnv: production
 
@@ -310,6 +314,14 @@ csx:
   logLevel: info
   # Path to Dir inside a NFS where CSX can store persistent checkpoints on the cluster.
   nfsPath:
+  # NFS share to mount at nfsPath on each node, e.g. 10.0.0.2:/share (a Google Cloud Filestore
+  # instance). An init container of the CSX pod runs the node's own mount in the node's
+  # namespaces; if nfsPath is already a mount point it does nothing. On Container-Optimized OS it
+  # waits up to 120 s for rpc.statd, then starts rpcbind and rpc-statd when they do not run. On a node with apt and no /sbin/mount.nfs
+  # (Ubuntu) it installs nfs-common, which needs the package mirror. Another node must provide its
+  # NFS client. nfsPath must be a path the node can create (/var/lib/... on Container-Optimized OS).
+  # Empty = mount nothing; nfsPath must then already be a shared directory on each node (default).
+  nfsServer:
   # Percentage of system RAM CSX can use to cache checkpoints (0-100).
   # CSX creates a tmpfs of this size at memoryCachePath. Set to 0 to disable the memory cache.
   memoryCachePercent: 25

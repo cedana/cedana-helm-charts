@@ -46,6 +46,59 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.csx.nfsServer }}
+      initContainers:
+        # Mounts the share at csx.nfsPath in the host's mount namespace, where csx runs, so the mount
+        # outlives the pod; a path that is already a mount point is left as is. Container-Optimized
+        # OS has the NFS client and needs rpc.statd running; Ubuntu gets nfs-common when it has none.
+        - name: nfs-mount
+          image: {{ include "cedana-helm.image" (list $ $.Values.csx.image) }}
+          imagePullPolicy: {{ $.Values.csx.image.imagePullPolicy }}
+          securityContext:
+            privileged: true
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              host() { nsenter --target 1 --mount --uts --ipc --net -- "$@"; }
+              if host mountpoint -q "$NFS_PATH"; then
+                echo "$NFS_PATH is already a mount point"
+                exit 0
+              fi
+              # RPC program 100024 is rpc.statd, which NFSv3 locking needs.
+              statd() { host rpcinfo -p 127.0.0.1 2>/dev/null | grep -E '^ *100024 ' >/dev/null; }
+              OS_ID=$(host sh -c '. /etc/os-release 2>/dev/null; echo "${ID:-}"')
+              if [ "$OS_ID" = "cos" ]; then
+                # The filestore-node pod of GKE's Filestore CSI driver runs rpcbind and rpc.statd on
+                # the host network and holds port 111, so the systemd units cannot start beside it.
+                # Wait up to 120 s for its rpc.statd, and start the units only when it is still missing.
+                deadline=$((SECONDS + 120))
+                until statd || [ "$SECONDS" -ge "$deadline" ]; do sleep 5; done
+                if ! statd; then
+                  echo "No rpc.statd after 120 s, starting rpcbind and rpc-statd through systemd"
+                  host timeout 60 systemctl start rpcbind.service rpc-statd.service || true
+                fi
+                if ! statd; then
+                  echo "rpc.statd is not running on this Container-Optimized OS node, no NFS mount" >&2
+                  exit 1
+                fi
+              elif ! host test -x /sbin/mount.nfs; then
+                echo "No NFS client on this node, installing nfs-common"
+                host env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+                host env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nfs-common
+              fi
+              host mkdir -p "$NFS_PATH"
+              host mount -t nfs "$NFS_SERVER" "$NFS_PATH"
+              echo "Mounted $NFS_SERVER at $NFS_PATH"
+          env:
+            - name: NFS_SERVER
+              value: {{ . | quote }}
+            - name: NFS_PATH
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "cedana-helm.csxConfigMapName" $ }}
+                  key: csx-nfs-path
+      {{- end }}
       containers:
         - name: csx
           image: {{ include "cedana-helm.image" (list $ .Values.csx.image) }}

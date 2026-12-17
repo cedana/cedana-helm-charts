@@ -64,6 +64,117 @@ On k3s add `-f cedana-helm/values-k3s.yaml` to cedana-helm and
 `--set switchyard.service.type=NodePort --set switchyard.service.nodePort=30400` to
 cedana-token-factory; the gateway then listens on `http://<node IP>:30400`.
 
+### Scale to Zero on Google Cloud
+
+`cedana-helm/values-scale-to-zero.yaml`, on top of `values-inference-box.yaml`, sets Cedana up for a
+GPU node pool that scales to 0 nodes. It is written for the cluster autoscaler of Google Kubernetes
+Engine (GKE), whose flags the operator cannot set, so the node pools must follow this contract.
+
+> The Google Cloud statements in this section are not yet confirmed against Google's
+> documentation, and none of the commands in it were run.
+
+| Item | Rule | Why |
+|------|------|-----|
+| Pool size | The GPU node pool has autoscaling with a minimum of 0. The system node pool has a minimum of 1 | Switchyard, the controller and Dynamo run with no model |
+| Pool taint | Each GPU node has the taint `nvidia.com/gpu=present:NoSchedule`. Each profile has the toleration in `tolerations` | Only DaemonSet pods and profile pods go to a GPU node, so an idle node is empty. The frontend pod requests no GPU, so the profile gives the toleration |
+| Ready label | The GPU node pool has the node label `cedana.ai/ready=true`. The controller removes the label from a new node until Cedana is ready on it | The autoscaler then knows that a new node can take a pod of runtime class `cedana`, and the gate of the label stays |
+| GPU label | GKE sets the label `cloud.google.com/gke-accelerator` on each GPU node. The operator sets nothing | Without it the autoscaler can add nodes more than 1 time for one pod |
+| One GPU type | A GPU node pool has one machine type and one accelerator type. A profile selects its pool with `node_selector` | A checkpoint restores on the GPU model and the driver that made it |
+| Shared directory | `config.checkpointDir` is `csx://`. The chart mounts the share `csx.nfsServer` at `csx.nfsPath` on each node | A checkpoint in `/tmp` leaves with its node |
+| Weights | The `weights` init container downloads the model on each new node | No change in the first version |
+| Engine image | The engine prepull runs (`dynamo.enabled` and `enginePrepull.images`) | The image pull starts when the node joins, in parallel with the Cedana install |
+| Versions | `daemonHelper.image.tag` names a commit build of `main`. The `config.plugins*Version` values name the alpha branches the inference box runs, because alpha plugin builds are stored by branch only | A node that joins later gets the build that made the checkpoints. A plugin branch that moves can still break a restore |
+
+The autoscaler reads the node labels and taints of a node pool while the pool has 0 nodes, and a
+node label of the pool is on each new node from its start. The controller therefore syncs the ready
+label when a node joins: it removes the label until the helper pod and the health-check pod on the
+node are Ready, and sets it again 30 s after they are. This needs a cedana-controller build with
+that sync, which is not in a release yet.
+
+`csx.nfsServer` is a Filestore instance, e.g. `10.0.0.2:/share`. The CSX pod mounts it with the
+node's own `mount`, so the node image must have an NFS client. Every Cedana DaemonSet in the values
+file tolerates the GPU taint; the engine prepull selects GPU nodes by
+`cloud.google.com/gke-accelerator`, so set it to your pool's accelerator.
+
+```bash
+# GPU node pool: autoscaling from 0, the ready label, one accelerator type
+gcloud container node-pools create gpu-pool \
+  --cluster "$CLUSTER" --location "$LOCATION" \
+  --machine-type g2-standard-12 \
+  --accelerator type=nvidia-l4,count=1,gpu-driver-version=default \
+  --enable-autoscaling --min-nodes 0 --max-nodes 4 \
+  --node-labels cedana.ai/ready=true
+
+# system node pool: at least 1 node for the controller, Switchyard and Dynamo
+gcloud container node-pools create system-pool \
+  --cluster "$CLUSTER" --location "$LOCATION" \
+  --machine-type e2-standard-4 \
+  --enable-autoscaling --min-nodes 1 --max-nodes 3
+
+helm upgrade --install cedana ./cedana-helm -n cedana-system --create-namespace \
+  -f cedana-helm/values-inference-box.yaml -f cedana-helm/values-scale-to-zero.yaml \
+  --set config.url=$CEDANA_URL --set config.authToken=$CEDANA_AUTH_TOKEN --set config.clusterId=$CLUSTER_ID \
+  --set csx.nfsServer=$NFS_SHARE --set csx.nfsPath=$SHARED_DIR
+```
+
+GKE is expected to add the taint `nvidia.com/gpu=present:NoSchedule` to the GPU node pool itself;
+if it does not, add `--node-taints nvidia.com/gpu=present:NoSchedule`. On a regional cluster
+`--min-nodes` counts per zone.
+
+### Scale to Zero with Token Factory
+
+Three overlays set Token Factory up for GPU and TPU node pools that the Cluster Autoscaler of Google
+Kubernetes Engine (GKE) Standard grows from 0 nodes:
+
+| File | Chart | What it sets |
+|------|-------|--------------|
+| `cedana-token-factory/values-scale-to-zero.yaml` | `cedana-token-factory` | `spoke.growPools`, so a model wakes with no node and its pod waits for the new node; 1 engine prepull DaemonSet for each pool |
+| `cedana-helm/values-token-factory-scale-to-zero.yaml` | `cedana-helm` | Pinned builds, Cedana on accelerator nodes only, the NVIDIA driver wait, the Filestore mount |
+| `cedana-helm/values-token-factory-scale-to-zero-tpu.yaml` | `cedana-helm` | The builds a TPU node on Container-Optimized OS needs, on top of the one above |
+
+The node pools must follow this contract:
+
+| Item | GPU pool (Ubuntu) | TPU pool (Container-Optimized OS, single-host slice) |
+|------|-------------------|-------------------------------------------------------|
+| Pool size | `--enable-autoscaling --min-nodes 0 --max-nodes N` | `--num-nodes 0 --enable-autoscaling --total-min-nodes 0 --total-max-nodes N --location-policy ANY` |
+| Taint | `nvidia.com/gpu=present:NoSchedule` | `google.com/tpu=present:NoSchedule` (GKE sets it) |
+| Labels | `--node-labels cedana.ai/ready=true,gke-no-default-nvidia-gpu-device-plugin=true` with the GPU Operator | `--node-labels cedana.ai/ready=true` |
+| One accelerator type | 1 machine type and 1 accelerator type per pool | 1 machine type and 1 topology per pool |
+| System pool | At least 1 node, with no Cedana DaemonSet on it | Same |
+
+The autoscaler reads the labels of a pool while it has 0 nodes, and a node that it adds has them from
+its start. `cedana.ai/ready=true` on the pool tells the autoscaler that the new node can take a pod of
+runtime class `cedana`. The controller removes the label from a new node, and sets it again once the
+helper and the health check have been Ready for 30 s and the node offers its GPU or TPU. This needs
+the cedana-controller build that the overlay names.
+
+Cedana runs only on nodes with `cloud.google.com/gke-accelerator`,
+`cloud.google.com/gke-tpu-accelerator` or `cedana.ai/enabled=true`. On a GPU node the helper waits up
+to `daemonHelper.gpuDriverWaitSeconds` (540 s) for the NVIDIA driver, which the GPU Operator installs
+after the node joins.
+
+`csx.nfsServer` is a Filestore instance, e.g. `10.0.0.2:/share`. The CSX pod mounts it at
+`csx.nfsPath` (`/var/lib/cedana-csx`, writable on both OSes) with the node's own NFS client. On Ubuntu
+it installs `nfs-common` when the node has none; on Container-Optimized OS it makes sure `rpc.statd`
+runs. Model and Trainer pods carry `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"`, so the
+autoscaler removes only a node that a park emptied.
+
+```bash
+helm upgrade --install cedana-token-factory ./cedana-token-factory -n cedana-token-factory --create-namespace \
+  -f cedana-token-factory/values-scale-to-zero.yaml \
+  --set clusterId=$CLUSTER_ID --set agentToken=$TOKEN --set url=$CEDANA_URL
+
+helm upgrade --install cedana ./cedana-helm -n cedana-system --create-namespace \
+  -f cedana-helm/values-token-factory.yaml -f cedana-helm/values-token-factory-scale-to-zero.yaml \
+  --set config.authToken=$TOKEN --set config.clusterId=$CLUSTER_ID --set config.url=$CEDANA_URL \
+  --set csx.nfsServer=$NFS_SHARE
+```
+
+For a TPU pool add `-f cedana-helm/values-token-factory-scale-to-zero-tpu.yaml` and set
+`config.pluginsImage` to a plugins image that has the `tpu` plugin. A gateway in front of Switchyard
+must hold a request longer than the longest `wakeTimeout` of your contracts (on GKE, the
+`GCPBackendPolicy` timeout).
+
 ### Configuration Options
 
 #### CRIU Device Plugins

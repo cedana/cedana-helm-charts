@@ -1,0 +1,55 @@
+# Cedana's node components on GPU and TPU node pools that an autoscaler grows from 0 nodes, on top
+# of values-token-factory.yaml. The node pools must follow the pool contract in the README
+# ("Scale to Zero with Token Factory").
+#   helm upgrade --install cedana ./cedana-helm -n cedana-system --create-namespace \
+#     -f cedana-helm/values-token-factory.yaml -f cedana-helm/values-token-factory-scale-to-zero.yaml \
+#     --set config.authToken=$TOKEN --set config.clusterId=$CLUSTER_ID --set config.url=$CEDANA_URL \
+#     --set csx.nfsServer=$NFS_SHARE
+# You must set csx.nfsServer, the NFS share each new node mounts, e.g. 10.0.0.2:/share (a Filestore
+# instance). Empty mounts nothing, and a new node then cannot restore a checkpoint.
+config:
+  # A node that joins later must get the builds that made the checkpoints, so every build has a
+  # pin. Change the pins only together.
+  pluginsBuilds: release
+  pluginsCriuVersion: v4.3-cedana.01
+  pluginsContainerdRuntimeVersion: v0.8.11
+  pluginsGpuVersion: v0.8.15
+  pluginsStreamerVersion: v0.1.6
+  pluginsImage: {repository: cedana/cedana-plugins, tag: "v0.9.415"}
+
+daemonHelper:
+  # The build of cedana PR #1019 (the NVIDIA driver wait): CI tags a pull request's build with
+  # the merge commit of the PR, here 8a9c1902 on 2645756a. A release tag replaces it when one has
+  # the change.
+  image: {repository: cedana/cedana-helper-test, tag: 8a08cf89e2c144706e39a68c44c7fb8d12be1c84}
+  # A new GPU node runs the helper before its driver is there. Below startupTimeoutSeconds (600).
+  gpuDriverWaitSeconds: 540
+  # Cedana runs on accelerator nodes only, and on a node the operator labels by hand. The health
+  # check and the uninstaller schedule as the helper does.
+  affinity: &accelAffinity
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions: [{key: cloud.google.com/gke-accelerator, operator: Exists}]
+          - matchExpressions: [{key: cloud.google.com/gke-tpu-accelerator, operator: Exists}]
+          - matchExpressions: [{key: cedana.ai/enabled, operator: In, values: ["true"]}]
+  tolerations: &accelTolerations
+    - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+    - {key: google.com/tpu, operator: Exists, effect: NoSchedule}
+
+controllerManager:
+  manager:
+    # The build of cedana-controller PR #237: the ready label follows a node that joins, and
+    # waits for the GPU or TPU of the node. The tag is the merge commit of the PR (58250447 on
+    # 92a9db3). A release tag replaces it when one has the change.
+    image: {repository: cedana/cedana-controller-test, tag: 7afd3071bcdd65ea428c49aaf8a3284cdc3a273a}
+
+dynamoWatcher:
+  image: {repository: cedana/cedana-dynamo-watcher, tag: v0.7.10}
+
+csx:
+  image: {repository: cedana/cedana-csx, tag: v0.2.6}
+  # Writable on Ubuntu and on Container-Optimized OS.
+  nfsPath: /var/lib/cedana-csx
+  affinity: *accelAffinity
+  tolerations: *accelTolerations
