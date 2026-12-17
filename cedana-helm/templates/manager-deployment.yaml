@@ -51,10 +51,16 @@ spec:
               name: {{ template "cedana-helm.secretName" . }}
               key: auth-token
         - name: CEDANA_URL
+          {{- if and .Values.tokenFactory.enabled .Values.config.url }}
+          # Token Factory points cedana-config's url at the in-cluster spoke for node agents;
+          # the manager still reports cluster state to the hosted propagator when config.url is set.
+          value: {{ quote .Values.config.url }}
+          {{- else }}
           valueFrom:
             configMapKeyRef:
               name: {{ template "cedana-helm.configMapName" . }}
               key: url
+          {{- end }}
         - name: CEDANA_METRICS_ENABLED
           valueFrom:
             configMapKeyRef:
