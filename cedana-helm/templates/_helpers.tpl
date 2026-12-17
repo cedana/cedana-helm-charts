@@ -138,3 +138,33 @@ imagePullSecrets:
 {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
+
+{{/*
+Checkpoint signing: the mode, the Secret that holds the keys, and the names of the keys the
+Job generates (those that nodes accept, and the one they sign with), as a JSON list.
+*/}}
+{{- define "cedana-helm.checkpointSigning" -}}
+{{- $mode := .Values.config.checkpointSigning | default "off" | toString -}}
+{{- if not (has $mode (list "off" "warn" "require")) -}}
+{{- fail (printf "config.checkpointSigning is %q: it must be off, warn or require" $mode) -}}
+{{- end -}}
+{{- $mode -}}
+{{- end }}
+
+{{- define "cedana-helm.checkpointKeysSecretName" -}}
+{{- .Values.config.checkpointSigningSecret | default (printf "%s-checkpoint-keys" (include "cedana-helm.fullname" .)) -}}
+{{- end }}
+
+{{- define "cedana-helm.checkpointKeyNames" -}}
+{{- $signing := required "config.checkpointSigningKey names the key that checkpoints are signed with" .Values.config.checkpointSigningKey -}}
+{{- $names := .Values.config.checkpointTrustedKeys | default list -}}
+{{- if not (has $signing $names) -}}
+{{- fail (printf "config.checkpointTrustedKeys must hold config.checkpointSigningKey (%s): a node could not restore what it signs" $signing) -}}
+{{- end -}}
+{{- range $names -}}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9_-]*$" (toString .)) -}}
+{{- fail (printf "checkpoint key name %q: only a-z, 0-9, - and _ are allowed" (toString .)) -}}
+{{- end -}}
+{{- end -}}
+{{- $names | uniq | toJson -}}
+{{- end }}
