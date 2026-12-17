@@ -68,7 +68,7 @@ spec:
               # RPC program 100024 is rpc.statd, which NFSv3 locking needs.
               statd() { host rpcinfo -p 127.0.0.1 2>/dev/null | grep -E '^ *100024 ' >/dev/null; }
               OS_ID=$(host sh -c '. /etc/os-release 2>/dev/null; echo "${ID:-}"')
-              if [ "$OS_ID" = "cos" ]; then
+              if [ "$OS_ID" = "cos" ] && [ "${NFS_VERSION:-}" != "4" ]; then
                 # The filestore-node pod of GKE's Filestore CSI driver runs rpcbind and rpc.statd on
                 # the host network and holds port 111, so the systemd units cannot start beside it.
                 # Wait up to 120 s for its rpc.statd, and start the units only when it is still missing.
@@ -82,13 +82,17 @@ spec:
                   echo "rpc.statd is not running on this Container-Optimized OS node, no NFS mount" >&2
                   exit 1
                 fi
-              elif ! host test -x /sbin/mount.nfs; then
+              elif [ "$OS_ID" != "cos" ] && ! host test -x /sbin/mount.nfs; then
                 echo "No NFS client on this node, installing nfs-common"
                 host env DEBIAN_FRONTEND=noninteractive apt-get update -qq
                 host env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nfs-common
               fi
               host mkdir -p "$NFS_PATH"
-              host mount -t nfs "$NFS_SERVER" "$NFS_PATH"
+              if [ "${NFS_VERSION:-}" = "4" ]; then
+                host mount -t nfs -o vers=4 "$NFS_SERVER" "$NFS_PATH"
+              else
+                host mount -t nfs "$NFS_SERVER" "$NFS_PATH"
+              fi
               echo "Mounted $NFS_SERVER at $NFS_PATH"
           env:
             - name: NFS_SERVER
@@ -98,6 +102,10 @@ spec:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" $ }}
                   key: csx-nfs-path
+            {{- with $.Values.csx.nfsVersion }}
+            - name: NFS_VERSION
+              value: {{ . | toString | quote }}
+            {{- end }}
       {{- end }}
       containers:
         - name: csx

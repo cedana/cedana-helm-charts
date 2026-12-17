@@ -1,0 +1,27 @@
+{{- if .Values.peerAccess.enabled }}
+{{- $ports := list (dict "name" "switchyard-peer" "app" "switchyard" "port" .Values.switchyard.service.port "target" "http" "ip" .Values.peerAccess.switchyardIP) (dict "name" "tokenfactory-peer" "app" "tokenfactory" "port" 8090 "target" "api" "ip" .Values.peerAccess.routerIP) }}
+{{- range $ports }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+  annotations:
+    networking.gke.io/load-balancer-type: "Internal"
+    networking.gke.io/internal-load-balancer-allow-global-access: "true"
+  labels: {{- include "cedana-token-factory.labels" $ | nindent 4 }}
+spec:
+  type: LoadBalancer
+  {{- with .ip }}
+  loadBalancerIP: {{ . | quote }}
+  {{- end }}
+  {{- with $.Values.peerAccess.sourceRanges }}
+  loadBalancerSourceRanges: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector: {app: {{ .app }}}
+  ports:
+    - name: http
+      port: {{ .port }}
+      targetPort: {{ .target }}
+{{- end }}
+{{- end }}

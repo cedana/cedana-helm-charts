@@ -89,6 +89,10 @@ spec:
                 secretKeyRef: {name: {{ $p.secret.name }}, key: {{ $p.secret.key }}}
             {{- end }}
             {{- end }}
+            {{- if .Values.switchyard.peerKeys }}
+            - name: SWITCHYARD_PEER_KEYS_DIR
+              value: /etc/switchyard/peer-keys
+            {{- end }}
           readinessProbe:
             httpGet: {path: /health, port: http}
             initialDelaySeconds: 3
@@ -99,12 +103,31 @@ spec:
             periodSeconds: 30
           resources: {{- toYaml .Values.switchyard.resources | nindent 12 }}
           volumeMounts:
+            {{- if .Values.switchyard.peerKeys }}
+            # Mount config.toml via subPath so /etc/switchyard stays writable for /etc/switchyard/peer-keys.
+            - name: config
+              mountPath: /etc/switchyard/config.toml
+              subPath: config.toml
+              readOnly: true
+            {{- range .Values.switchyard.peerKeys }}
+            - name: peer-key-{{ .name }}
+              mountPath: /etc/switchyard/peer-keys/{{ .name }}
+              subPath: {{ .secret.key }}
+              readOnly: true
+            {{- end }}
+            {{- else }}
             - name: config
               mountPath: /etc/switchyard
+            {{- end }}
       volumes:
         - name: config
           configMap:
             name: switchyard-config
+        {{- range .Values.switchyard.peerKeys }}
+        - name: peer-key-{{ .name }}
+          secret:
+            secretName: {{ .secret.name }}
+        {{- end }}
 {{- if gt (int .Values.switchyard.replicaCount) 1 }}
 ---
 apiVersion: policy/v1
