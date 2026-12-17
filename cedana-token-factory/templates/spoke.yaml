@@ -11,12 +11,12 @@ metadata:
   labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
 rules:
   - apiGroups: ["tokenfactory.cedana.ai"]
-    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status"]
+    resources: ["models", "models/status", "policies", "policies/status", "workloads", "providers", "rollouts", "rollouts/status", "trainers", "trainers/status"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   # The spoke applies its own CRDs at startup. Create can't be narrowed by name.
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
-    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai"]
+    resourceNames: ["models.tokenfactory.cedana.ai", "policies.tokenfactory.cedana.ai", "workloads.tokenfactory.cedana.ai", "providers.tokenfactory.cedana.ai", "rollouts.tokenfactory.cedana.ai", "trainers.tokenfactory.cedana.ai"]
     verbs: ["get", "patch"]
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
@@ -25,10 +25,11 @@ rules:
   - apiGroups: [""]
     resources: ["nodes", "pods"]
     verbs: ["get", "list", "watch"]
-  # A worker whose restore failed is replaced, not restarted in its locked network.
+  # A worker whose restore failed is replaced, not restarted in its locked network; parked
+  # fillers are created again.
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["delete"]
+    verbs: ["create", "delete"]
   # The Infrastructure page: volumes of the spoke, Cedana and the models.
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
@@ -36,13 +37,13 @@ rules:
   - apiGroups: ["nvidia.com"]
     resources: ["dynamographdeployments"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
-  # A singlomers Model's Deployment and Service, by server-side apply; the Model owns them.
+  # A singlomers Model's or Trainer's Deployment and Service, by server-side apply; the Model owns them.
   - apiGroups: ["apps"]
     resources: ["deployments"]
-    verbs: ["create", "patch"]
+    verbs: ["get", "create", "patch"]
   - apiGroups: [""]
     resources: ["services"]
-    verbs: ["create", "patch"]
+    verbs: ["get", "create", "patch"]
   - apiGroups: ["events.k8s.io"]
     resources: ["events"]
     verbs: ["create", "patch"]
