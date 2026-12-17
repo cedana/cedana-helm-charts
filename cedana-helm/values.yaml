@@ -322,6 +322,8 @@ csx:
   # NFS client. nfsPath must be a path the node can create (/var/lib/... on Container-Optimized OS).
   # Empty = mount nothing; nfsPath must then already be a shared directory on each node (default).
   nfsServer:
+  # Set "4" for NFSv4-only servers to skip COS rpc.statd wait and pass -o vers=4.
+  nfsVersion: ""
   # Percentage of system RAM CSX can use to cache checkpoints (0-100).
   # CSX creates a tmpfs of this size at memoryCachePath. Set to 0 to disable the memory cache.
   memoryCachePercent: 25

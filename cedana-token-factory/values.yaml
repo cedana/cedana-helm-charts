@@ -37,6 +37,9 @@ spoke:
   resources:
     requests: {cpu: 50m, memory: 64Mi}
     limits: {memory: 256Mi}
+  # Peer clusters the home spoke polls for routes and wakes on cross-cluster races.
+  # Each entry: {name, routerURL, switchyardURL, gatewayTokenSecret: {name, key}, dataClasses: [...]}.
+  peers: []
 
 # Calls served under a contract with spec.capture are kept in full in the spoke's SQLite file,
 # never sent to the hub. Reading them needs get on traces.tokenfactory.cedana.ai (admin has it).
@@ -73,6 +76,17 @@ switchyard:
   providers: {}
   #  openai: {format: openai_chat, baseURL: https://api.openai.com/v1, secret: {name: provider-keys, key: openai}}
   #  anthropic: {format: anthropic_messages, baseURL: https://api.anthropic.com/v1, secret: {name: provider-keys, key: anthropic}}
+  # Peer Workload keys mounted under SWITCHYARD_PEER_KEYS_DIR for forwarding to peer clusters.
+  # Each entry: {name, secret: {name, key}}.
+  peerKeys: []
+
+# VPC-global internal passthrough LoadBalancer Services exposing Switchyard and the spoke router
+# API (:8090) to a home cluster. Enabled only on peer clusters (kept separate from spoke.peers).
+peerAccess:
+  enabled: false
+  sourceRanges: []
+  routerIP: ""
+  switchyardIP: ""
 
 # Subchart: NVIDIA Dynamo platform (operator; it applies the nvidia.com CRDs itself at start).
 # 1.6.x discovers workers through the Kubernetes API and uses TCP/ZMQ planes, so neither NATS

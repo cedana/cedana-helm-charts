@@ -178,6 +178,23 @@ spec:
   {{- end }}
   resources:
     requests: {storage: {{ .Values.spoke.storage.size }}}
+{{- $peersJSON := "" }}
+{{- if .Values.spoke.peers }}
+{{- $peers := list }}
+{{- range .Values.spoke.peers }}
+{{- $peers = append $peers (dict "name" .name "routerURL" .routerURL "switchyardURL" .switchyardURL "gatewayTokenFile" (printf "/etc/tokenfactory/peer-tokens/%s" .name) "dataClasses" (.dataClasses | default list)) }}
+{{- end }}
+{{- $peersJSON = toPrettyJson $peers }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tokenfactory-peers
+  labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
+data:
+  peers.json: |
+{{- $peersJSON | nindent 4 }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -194,6 +211,9 @@ spec:
     metadata:
       annotations:
         checksum/agent-token: {{ .Values.agentToken | sha256sum | quote }} # restart on rotation
+        {{- if .Values.spoke.peers }}
+        checksum/peers: {{ $peersJSON | sha256sum | quote }}
+        {{- end }}
         prometheus.io/scrape: "true"
         prometheus.io/port: "8080"
         prometheus.io/path: /metrics
@@ -215,6 +235,14 @@ spec:
         {{- with .Values.auth.sso.caConfigMap }}
         - name: sso-ca
           configMap: {name: {{ . }}}
+        {{- end }}
+        {{- if .Values.spoke.peers }}
+        - name: peers
+          configMap: {name: tokenfactory-peers}
+        {{- range .Values.spoke.peers }}
+        - name: peer-token-{{ .name }}
+          secret: {secretName: {{ .gatewayTokenSecret.name }}}
+        {{- end }}
         {{- end }}
       containers:
         - name: tokenfactory
@@ -248,6 +276,9 @@ spec:
             {{- with .Values.spoke.growPools }}
             - --grow-pools={{ join "," . }}
             {{- end }}
+            {{- if .Values.spoke.peers }}
+            - --peers-config=/etc/tokenfactory/peers.json
+            {{- end }}
           env:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:
@@ -271,6 +302,12 @@ spec:
             httpGet: {path: /readyz, port: health}
           volumeMounts:
             - {name: data, mountPath: /data}
+            {{- if .Values.spoke.peers }}
+            - {name: peers, mountPath: /etc/tokenfactory/peers.json, subPath: peers.json, readOnly: true}
+            {{- range .Values.spoke.peers }}
+            - {name: peer-token-{{ .name }}, mountPath: /etc/tokenfactory/peer-tokens/{{ .name }}, subPath: {{ .gatewayTokenSecret.key }}, readOnly: true}
+            {{- end }}
+            {{- end }}
           resources: {{- toYaml .Values.spoke.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
