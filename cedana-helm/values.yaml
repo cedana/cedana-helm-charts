@@ -141,7 +141,8 @@ daemonHelper:
   # Restrict Cedana to labeled nodes.
   #   kubectl label nodes <node-name> cedana.ai/enabled=true
   #   nodeSelector: { cedana.ai/enabled: "true" }
-  # Empty = all nodes (default).
+  # Empty = all nodes (default). Bottlerocket hosts (EKS Auto Mode's nodes) cannot be set up: keep
+  # the helper off them, e.g. affinity NotIn eks.amazonaws.com/compute-type: [auto].
   nodeSelector: {}
   # Setup (host checks, plugin downloads, containerd and kubelet restarts) runs before the daemon
   # answers the startup probe: on a fresh node it can take minutes
