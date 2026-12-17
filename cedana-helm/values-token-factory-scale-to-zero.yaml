@@ -19,9 +19,9 @@ config:
 
 daemonHelper:
   # The build of cedana PR #1019 (the NVIDIA driver wait): CI tags a pull request's build with
-  # the merge commit of the PR, here efb62062 on 2645756a. A release tag replaces it when one has
+  # the merge commit of the PR, here 8a9c1902 on 2645756a. A release tag replaces it when one has
   # the change.
-  image: {repository: cedana/cedana-helper-test, tag: d9728f006faedef258b5af312745a1e29743c372}
+  image: {repository: cedana/cedana-helper-test, tag: 8a08cf89e2c144706e39a68c44c7fb8d12be1c84}
   # A new GPU node runs the helper before its driver is there. Below startupTimeoutSeconds (600).
   gpuDriverWaitSeconds: 540
   # Cedana runs on accelerator nodes only, and on a node the operator labels by hand. The health
