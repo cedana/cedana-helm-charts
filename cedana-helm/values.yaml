@@ -192,6 +192,7 @@ spoke:
   persistence:
     enabled: true
     size: 4Gi
+    # Empty: the cluster's default. Clusters without one (EKS from 1.30) must name one here.
     storageClass: ""
   # The nodes' logs and traces stay in the cluster, kept by the spoke for 30 days. maxSize is what
   # they may take of the volume; past it the oldest hours go first. Keep it well under
