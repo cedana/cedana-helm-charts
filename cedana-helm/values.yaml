@@ -207,6 +207,33 @@ spoke:
   tolerations: []
   affinity: {}
 
+# The Cedana UI, in the cluster beside the spoke. It needs nothing outside the cluster, so it keeps
+# working when Cedana Cloud can't be reached. Sign in with a Kubernetes token
+# (kubectl create token <serviceaccount>); RBAC on cedana.ai decides what you may do. Reach it with
+#   kubectl -n <namespace> port-forward svc/cedana-ui 3000:80   (then http://localhost:3000)
+# or through ingress.
+ui:
+  enabled: true
+  image:
+    # Pinned by cedana-marshal to the release's UI.
+    repository: cedana/cedana-ui-test
+    tag: main
+    digest: # ignores tag if set
+    imagePullPolicy: IfNotPresent
+  ingress:
+    enabled: false
+    className: ""
+    host: ""
+    # A Secret with the certificate for host; empty serves plain HTTP, which only belongs behind TLS
+    # ended elsewhere.
+    tlsSecret: ""
+    annotations: {}
+  podAnnotations: {}
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
 # Token Factory: the spoke serves the cluster's models through Switchyard, an OpenAI-compatible
 # gateway, waking and parking them by demand from checkpoints. Models run on the NVIDIA Dynamo
 # platform (dynamo.enabled installs it). See values-token-factory.yaml.
