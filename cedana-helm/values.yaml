@@ -53,6 +53,20 @@ config:
   # which could take too long to stream directly to a bucket. Note that restore will only be possible after upload is complete,
   # so there might be a delay before a workload can be restored even though the checkpoint shows as complete.
   checkpointAsync: false
+  # Sign every checkpoint as it is written (ML-DSA-65), and check it against its signature before a restore.
+  #   Options: "off", "warn" (restore a checkpoint that fails the check, and log it), "require" (refuse it).
+  #   Checkpoints made before signing was on are not signed: upgrade with "warn" until none of them is left to restore.
+  checkpointSigning: require
+  # The Secret that holds the keys, as <name>.key and <name>.pub, one set for the cluster. A Job generates the keys
+  # named below that it does not hold yet, and never replaces one. It is not removed with the release: checkpoints
+  # signed with its keys can only be restored with them. Default: <release>-checkpoint-keys.
+  checkpointSigningSecret: ""
+  # The key nodes sign with, and the keys they accept. To rotate without a failed restore, one upgrade at a time:
+  #   1. add a name to checkpointTrustedKeys (every node then accepts it),
+  #   2. set checkpointSigningKey to it,
+  #   3. take the old name off checkpointTrustedKeys once no checkpoint signed with it is left to restore.
+  checkpointSigningKey: default
+  checkpointTrustedKeys: [default]
 
   gpuPoolSize: 0 # Number of GPU controllers to keep warm. Improves GPU workload startup/restore time but uses more memory.
   gpuKeepWarm: false # Keep one process holding the CUDA driver initialized, which takes seconds off every GPU restore on multi-GPU nodes. The NVIDIA kernel modules cannot be unloaded while the Cedana daemon runs with this on.

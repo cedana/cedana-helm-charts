@@ -79,6 +79,11 @@ spec:
             - name: daemon-socket
               mountPath: {{ . }}
             {{- end }}
+            {{- if ne (include "cedana-helm.checkpointSigning" .) "off" }}
+            - name: checkpoint-keys
+              mountPath: /etc/cedana/checkpoint-keys
+              readOnly: true
+            {{- end }}
           command: ["/bin/sh", "-c"]
           args: ["cedana k8s setup"]
           startupProbe:
@@ -191,6 +196,17 @@ spec:
                 configMapKeyRef:
                   name: {{ template "cedana-helm.configMapName" . }}
                   key: checkpoint-async
+            - name: CEDANA_CHECKPOINT_SIGNING
+              value: {{ include "cedana-helm.checkpointSigning" . | quote }}
+            {{- if ne (include "cedana-helm.checkpointSigning" .) "off" }}
+            # The helper copies these keys to the host, where the daemon runs
+            - name: CEDANA_K8S_CHECKPOINT_KEYS
+              value: /etc/cedana/checkpoint-keys
+            - name: CEDANA_K8S_CHECKPOINT_SIGNING_KEY
+              value: {{ .Values.config.checkpointSigningKey | quote }}
+            - name: CEDANA_K8S_CHECKPOINT_TRUSTED_KEYS
+              value: {{ include "cedana-helm.checkpointKeyNames" . | fromJsonArray | join "," | quote }}
+            {{- end }}
             - name: CEDANA_GPU_POOL_SIZE
               valueFrom:
                 configMapKeyRef:
@@ -410,4 +426,11 @@ spec:
           hostPath:
             path: {{ . }}
             type: DirectoryOrCreate
+        {{- end }}
+        {{- if ne (include "cedana-helm.checkpointSigning" .) "off" }}
+        # Not there until the keygen Job has run: the pod waits for it
+        - name: checkpoint-keys
+          secret:
+            secretName: {{ include "cedana-helm.checkpointKeysSecretName" . }}
+            defaultMode: 0400
         {{- end }}
