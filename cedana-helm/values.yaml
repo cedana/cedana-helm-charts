@@ -204,7 +204,10 @@ spoke:
     maxSize: 2Gi
   extraArgs: []
   podAnnotations: {}
-  resources: {}
+  # Requested, so it is scheduled for and not the first evicted. No memory limit: it keeps the
+  # cluster's pods, ReplicaSets and nodes in memory, which grows with the cluster.
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
   nodeSelector: {}
   tolerations: []
   affinity: {}
@@ -231,7 +234,8 @@ ui:
     tlsSecret: ""
     annotations: {}
   podAnnotations: {}
-  resources: {}
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
   nodeSelector: {}
   tolerations: []
   affinity: {}
