@@ -412,5 +412,3 @@ csx:
   # as soon as the read opens, alongside it, instead of waiting for the read to close.
   # The checkpoint is cached sooner, at the cost of the copy sharing IO with the read.
   eagerCache: true
-
-kubernetesClusterDomain: cluster.local
