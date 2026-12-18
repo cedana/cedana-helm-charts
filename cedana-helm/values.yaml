@@ -108,6 +108,8 @@ config:
 
   # Uncomment, to use custom pre-existing secret
   # preExistingSecret: cedana-secret-user
+  # Uncomment, to use a custom pre-existing config map instead of the chart's
+  # preExistingConfigMap: cedana-config-user
 
 hostConfig:
   containerdAddress: /run/containerd/containerd.sock # Path to containerd socket
