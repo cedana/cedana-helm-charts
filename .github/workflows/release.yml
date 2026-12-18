@@ -17,12 +17,6 @@ on:
     tags:
       - "*"
   workflow_dispatch:
-    inputs:
-      debug_publish:
-        type: boolean
-        description: "Run publish with debugging enabled"
-        required: false
-        default: false
 
 concurrency:
   group: release-${{ github.event.pull_request.number || github.ref }}
@@ -117,7 +111,6 @@ jobs:
     needs: [check, verify]
     secrets: inherit
     with:
-      debug: ${{ startsWith(github.event_name, 'workflow') && inputs.debug_publish }}
       github: true
       dockerhub: true
       post_summary: false
