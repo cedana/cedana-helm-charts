@@ -37,7 +37,6 @@ capture:
   # Days captured calls are kept; 0 or unset keeps the spoke's default, 30.
   retentionDays: 30
 
-# Hugging Face hub, or a mirror, the spoke and models read from.
 models:
   # A host directory on a filesystem every GPU node mounts (e.g. the shared filesystem CSX
   # persists to). Weights and Trainer saves go there instead of each node's
@@ -48,6 +47,7 @@ models:
   # preload it so their SQLite database keeps one lock table across a restore. Empty: none.
   trainerStableIdDir: ""
 
+# Hugging Face hub, or a mirror, the spoke and models read from.
 huggingface:
   # Weight downloads, config.json reads and the UI's hub search; empty is https://huggingface.co.
   endpoint: ""

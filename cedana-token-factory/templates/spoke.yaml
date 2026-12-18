@@ -248,7 +248,6 @@ spec:
             - serve
             - --cluster-id={{ required "Please provide --set clusterId=<cedana-helm's config.clusterId>" .Values.clusterId }}
             - --namespace={{ .Release.Namespace }}
-            - --loop-spoke-url=http://tokenfactory.{{ .Release.Namespace }}.svc:8090
             {{- with .Values.hub.url }}
             - --hub-url={{ . }}
             {{- end }}
