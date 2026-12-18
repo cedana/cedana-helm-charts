@@ -80,17 +80,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-Create the name of the service account to use
-*/}}
-{{- define "cedana-helm.serviceAccountName" -}}
-{{- if .Values.serviceAccount.create }}
-{{- default (include "cedana-helm.fullname" .) .Values.serviceAccount.name }}
-{{- else }}
-{{- default "default" .Values.serviceAccount.name }}
-{{- end }}
-{{- end }}
-
-{{/*
 Return secret name to be used based on provided values.
 */}}
 {{- define "cedana-helm.secretName" -}}
@@ -99,7 +88,7 @@ Return secret name to be used based on provided values.
 
 # Config map helper
 {{- define "cedana-helm.configMapName" -}}
-{{- default "cedana-config" .Values.config.preExistingSecret -}}
+{{- default "cedana-config" .Values.config.preExistingConfigMap -}}
 {{- end -}}
 
 {{/* Create the name of the CSX ConfigMap. */}}
@@ -114,14 +103,22 @@ Image reference for a {repository, tag, digest} value, served through imageRegis
 {{- $root := index . 0 -}}
 {{- $img := index . 1 -}}
 {{- $repo := $img.repository -}}
-{{- with $root.Values.imageRegistry -}}
-{{- $repo = printf "%s/%s" . $repo -}}
+{{- /* A repository that already names a registry (quay.io/acme/x, localhost:5000/x) is a mirror: kept as is. */ -}}
+{{- $first := index (splitList "/" $repo) 0 -}}
+{{- $named := and (contains "/" $repo) (or (contains "." $first) (contains ":" $first) (eq $first "localhost")) -}}
+{{- if and $root.Values.imageRegistry (not $named) -}}
+{{- $repo = printf "%s/%s" $root.Values.imageRegistry $repo -}}
 {{- end -}}
 {{- if $img.digest -}}
 {{ $repo }}@{{ $img.digest }}
 {{- else -}}
 {{ $repo }}:{{ $img.tag }}
 {{- end -}}
+{{- end }}
+
+{{/* Name of the spoke's Deployment, Service, ServiceAccount and RBAC. */}}
+{{- define "cedana-helm.spokeName" -}}
+{{- printf "%s-spoke" (include "cedana-helm.fullname" .) -}}
 {{- end }}
 
 {{- define "cedana-helm.registrySecretName" -}}

@@ -130,21 +130,6 @@ spec:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" . }}
                   key: csx-write-timeout
-            - name: CEDANA_CSX_PROPAGATOR_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
-                  key: url
-            - name: CEDANA_CSX_PROPAGATOR_AUTH_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: {{ template "cedana-helm.secretName" . }}
-                  key: auth-token
-            - name: CEDANA_CSX_CLUSTER_ID
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
-                  key: cluster-id
             - name: CEDANA_CSX_INITIALIZATION_TIMEOUT
               valueFrom:
                 configMapKeyRef:
@@ -180,9 +165,9 @@ spec:
                 configMapKeyRef:
                   name: {{ include "cedana-helm.csxConfigMapName" . }}
                   key: csx-eager-cache
-            # No broker in a Token Factory cluster: events go to the spoke over HTTP.
+            # Nothing takes CSX's events until the spoke embeds the CSX controller.
             - name: CEDANA_CSX_EVENTS_MODE
-              value: {{ ternary "http" "rmq" .Values.tokenFactory.enabled | quote }}
+              value: "none"
       volumes:
         - name: host-volume
           hostPath:

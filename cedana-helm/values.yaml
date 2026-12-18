@@ -1,19 +1,14 @@
 nameOverride: cedana
 fullnameOverride: cedana
 
-# Cedana's images are private and pulled through this registry, logging in with config.url's
-# host and config.authToken. Empty pulls straight from Docker Hub, which fails without your own
-# imagePullSecrets.
+# Cedana's images are private and pulled through this registry, which Cedana Cloud serves to
+# enrolled clusters: the login is spoke.enrollment.token. Empty pulls straight from Docker Hub,
+# which fails without your own imagePullSecrets.
 imageRegistry: registry.cedana.ai
 # Extra pull secrets for every Cedana pod, e.g. for a mirror: [{name: my-registry}].
 imagePullSecrets: []
 
 config:
-  authToken:
-  url:
-  clusterId:
-  sqsQueueUrl:
-
   # Specify the address to bind the daemon on (socket path for unix, host:port for tcp)
   #
   # For unix, the socket's directory is shared with the helper pods via hostPath,
@@ -74,12 +69,12 @@ config:
   pluginsCriuVersion: criu-dev              # last release v4.3-cedana.01
   pluginsCriuNvidiaDev: true
   pluginsCriuInfiniband: true
-  pluginsContainerdRuntimeVersion: cedana   # last release v0.8.11
+  pluginsOciRuntimeVersion: main            # last release v0.0.1
   pluginsGpuVersion: main                   # last release v0.8.15
   pluginsStreamerVersion: main              # last release v0.1.6
-  # The node plugins (criu, GPU, shim, streamer) as one image, pulled through imageRegistry and
+  # The node plugins (criu, GPU, OCI runtime, streamer) as one image, pulled through imageRegistry and
   # installed from the node. Set, it overrides the plugin versions above; empty, each plugin is
-  # downloaded from config.url at its version.
+  # downloaded at its version from Cedana Cloud's registry, through the spoke.
   pluginsImage:
     repository: cedana/cedana-plugins-test
     tag: ""
@@ -113,6 +108,8 @@ config:
 
   # Uncomment, to use custom pre-existing secret
   # preExistingSecret: cedana-secret-user
+  # Uncomment, to use a custom pre-existing config map instead of the chart's
+  # preExistingConfigMap: cedana-config-user
 
 hostConfig:
   containerdAddress: /run/containerd/containerd.sock # Path to containerd socket
@@ -143,10 +140,11 @@ daemonHelper:
     maxUnavailable: 99999
   tolerations: []
   affinity: {}
-  # Restrict Cedana to labeled nodes; the controller marks only these nodes ready.
+  # Restrict Cedana to labeled nodes.
   #   kubectl label nodes <node-name> cedana.ai/enabled=true
   #   nodeSelector: { cedana.ai/enabled: "true" }
-  # Empty = all nodes (default).
+  # Empty = all nodes (default). Bottlerocket hosts (EKS Auto Mode's nodes) cannot be set up: keep
+  # the helper off them, e.g. affinity NotIn eks.amazonaws.com/compute-type: [auto].
   nodeSelector: {}
   # Setup (host checks, plugin downloads, containerd and kubelet restarts) runs before the daemon
   # answers the startup probe: on a fresh node it can take minutes
@@ -154,134 +152,187 @@ daemonHelper:
   # ENV on the helper. Any value other than "production" skips its containerd and kubelet setup.
   setupEnv: production
 
-serviceAccount:
-  # Specifies whether a service account should be created
-  create: true
-  # Automatically mount a ServiceAccount's API credentials?
-  automount: true
-  # Annotations to add to the service account
-  annotations: {}
-  # The name of the service account to use.
-  # If not set and create is true, a name is generated using the fullname template
-  name: cedana-controller-manager
-
-controllerManager:
-  # Whether the controller labels a node cedana.ai/ready=true once Cedana is ready on it. The
-  # cedana RuntimeClass selects on that label, so only pods using it wait for a ready node. Set
-  # false to manage node readiness yourself; the RuntimeClass then has no node selector.
-  taintNodes: true
-  # Disaggregated prefill/decode worker restores and scaling: the controller sets up pods
-  # annotated cedana.ai/pd-disagg (Dynamo snapshot mode, Cedana's vLLM/SGLang patch, the Cedana
-  # env). When enabled, the controller creates the webhook's Service, self-signed cert and
-  # MutatingWebhookConfiguration itself; turning it off removes them on the controller's next start.
-  pdDisaggWebhook:
-    enabled: false
-  autoscaling:
-    enabled: false
-    replicaCount: 1
-    deploymentRevisionHistoryLimit: 10
-  service:
-    annotations: {}
-    ports:
-      - protocol: TCP
-        port: 1324
-        targetPort: 1324
-  manager:
-    podAnnotations: {}
-    args:
-      - --health-probe-bind-address=:8081
-      - --metrics-bind-address=127.0.0.1:8080
-      - --leader-elect
-    containerSecurityContext:
-      # controller doesn't require any privileges
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop:
-          - ALL
-    image:
-      repository: cedana/cedana-controller-test
-      tag: main   # last release v0.7.10
-      digest: # ignores tag if set
-      imagePullPolicy: IfNotPresent
-    resources:
-      # empty to ensure minimal resource
-      # usage on demo/test deployments
-      # uncomment or add custom resource
-      # limits:
-      #   cpu: 500m
-      #   memory: 128Mi
-      # requests:
-      #   cpu: 10m
-      #   memory: 64Mi
-  rbac:
-    resources:
-      # empty to ensure minimal resource
-      # usage on demo/test deployments
-      # uncomment or add custom resource
-      # limits:
-      #   cpu: 500m
-      #   memory: 128Mi
-      # requests:
-      #   cpu: 10m
-      #   memory: 64Mi
-  tolerations: []
-    # Run the command below to deploy the controller on a dedicated node
-    # This will not allow shceduling of new pods on the node running the controller pod
-    # kubectl taint node <node-name> dedicated=cedana-manager:NoSchedule
-    # - key: "dedicated"
-    #   operator: "Equal"
-    #   value: "cedana-manager"
-    #   effect: "NoSchedule"
-  affinity:
-    # Allow scheduling of controller pod on the labeled node only
-    # kubectl label nodes <node-name> dedicated=cedana-manager
-    # nodeAffinity:
-    #   requiredDuringSchedulingIgnoredDuringExecution:
-    #     nodeSelectorTerms:
-    #       - matchExpressions:
-    #           - key: "dedicated"
-    #             operator: "In"
-    #             values:
-    #               - "cedana-manager"
-  nodeSelector: {}
-
-# Token Factory: nodes poll the in-cluster spoke (the cedana-token-factory chart) instead of config.url and
-# keep the daemon's records locally. See values-token-factory.yaml.
-tokenFactory:
-  enabled: false
-  namespace: cedana-token-factory
-
-# dynamo-watcher: standalone component that watches DynamoGraphDeployments and
-# dynamo Services, syncs their status to the Cedana propagator, and consumes the
-# cluster's RabbitMQ create/delete workload queues. Only relevant on clusters that
-# have NVIDIA Dynamo installed, so it is opt-in (disabled by default).
-dynamoWatcher:
-  enabled: false
-  # Create a LoadBalancer Service for dynamo frontends (sets CEDANA_DYNAMO_CREATE_LB).
-  createLoadBalancer: false
-  # Watcher loops to run (sets CEDANA_DYNAMO_LOOPS), as a comma-separated list of
-  # informers, worker-metadata, create-workload and delete-workload. Empty runs them
-  # all; inference needs create-workload, which applies the models the control plane
-  # sends. "worker-metadata" alone only re-registers restored workers with Dynamo
-  # discovery, and gets a matching minimal ClusterRole.
-  loops: "worker-metadata"
-  replicaCount: 1
-  podAnnotations: {}
+# The spoke: one per cluster. The helper on every node holds a gRPC stream open to it, and it serves
+# the cluster's API (HTTPS on 8090, gRPC on 8091, both with a certificate of its own CA, published in
+# the ConfigMap <spoke>-ca), checking callers with Kubernetes TokenReview and
+# SubjectAccessReview against the cedana-viewer/editor/admin ClusterRoles (API group cedana.ai).
+spoke:
   image:
-    repository: cedana/cedana-dynamo-watcher-test
-    # Keep in lockstep with controllerManager.manager.image.tag (same repo release).
-    tag: main   # last release v0.7.10
+    # Pinned by cedana-marshal to the chart's appVersion release.
+    repository: cedana/cedana-propagator-test
+    tag: main   # last release v2.0.4.11
     digest: # ignores tag if set
     imagePullPolicy: IfNotPresent
-  containerSecurityContext:
-    allowPrivilegeEscalation: false
-    capabilities:
-      drop:
-        - ALL
-  resources: {}
+  clusterName: ""
+  # Empty: the UID of the kube-system namespace.
+  clusterId: ""
+  # The cluster's checkpoint storage, e.g. s3://bucket/dir. Empty: each node keeps checkpoints in
+  # its own directory.
+  storage: ""
+  # Who may call the API. kubernetes: callers present a Kubernetes token and RBAC on cedana.ai
+  # decides what they may do. none: no checks.
+  auth: kubernetes
+  # Enrollment with Cedana Cloud. Nothing local depends on it: an unenrolled cluster, or one that
+  # cannot reach Cedana Cloud, checkpoints and restores the same.
+  enrollment:
+    # The enrollment token from the Cedana UI, or the name of a Secret holding it under the key
+    # enrollment-token. With neither, the cluster stays unenrolled.
+    token: ""
+    existingSecret: ""
+    # Let the organization's people reach this cluster through its gateway (the hosted URL).
+    # The cluster dials out; nothing dials in.
+    remoteControl: false
+    # With remoteControl, let Cedana's staff read (never change) this cluster through the gateway
+    # to debug it, as the group cedana:support bound to cedana-viewer. They need a short-lived token
+    # Cedana Cloud gives them for the organization.
+    support: true
+    # Empty: Cedana Cloud's own URL, and the gateway it names for the organization.
+    cloudUrl: ""
+    gateway: ""
+  # The spoke's state, Token Factory's history and the nodes' logs and traces included. Disabled, it
+  # lives in an emptyDir and is lost with the pod. Token Factory's captured calls take about 2 KB per
+  # thousand prompt tokens.
+  persistence:
+    enabled: true
+    size: 4Gi
+    # Empty: the cluster's default. Clusters without one (EKS from 1.30) must name one here.
+    storageClass: ""
+  # The nodes' logs and traces stay in the cluster, kept by the spoke for 30 days. maxSize is what
+  # they may take of the volume; past it the oldest hours go first. Keep it well under
+  # persistence.size.
+  telemetry:
+    maxSize: 2Gi
+  extraArgs: []
+  podAnnotations: {}
+  # Requested, so it is scheduled for and not the first evicted. No memory limit: it keeps the
+  # cluster's pods, ReplicaSets and nodes in memory, which grows with the cluster.
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# The Cedana UI, in the cluster beside the spoke. It needs nothing outside the cluster, so it keeps
+# working when Cedana Cloud can't be reached. Sign in with a Kubernetes token
+# (kubectl create token <serviceaccount>); RBAC on cedana.ai decides what you may do. Reach it with
+#   kubectl -n <namespace> port-forward svc/cedana-ui 3000:80   (then http://localhost:3000)
+# or through ingress.
+ui:
+  enabled: true
+  image:
+    # Pinned by cedana-marshal to the release's UI.
+    repository: cedana/cedana-ui-test
+    tag: main
+    digest: # ignores tag if set
+    imagePullPolicy: IfNotPresent
+  ingress:
+    enabled: false
+    className: ""
+    host: ""
+    # A Secret with the certificate for host; empty serves plain HTTP, which only belongs behind TLS
+    # ended elsewhere.
+    tlsSecret: ""
+    annotations: {}
+  podAnnotations: {}
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Token Factory: the spoke serves the cluster's models through Switchyard, an OpenAI-compatible
+# gateway, waking and parking them by demand from checkpoints. Models run on the NVIDIA Dynamo
+# platform (dynamo.enabled installs it). See values-token-factory.yaml.
+tokenFactory:
+  enabled: false
+  # Calls served under a contract with spec.capture are kept in full in the spoke's data volume.
+  # Reading them needs get on traces.cedana.ai (admin has it).
+  capture:
+    # Days captured calls are kept; 0 keeps the spoke's default, 30.
+    retentionDays: 30
+  # Hugging Face hub, or a mirror, the spoke and models read from.
+  huggingface:
+    # Weight downloads, config.json reads and hub search; empty is https://huggingface.co.
+    endpoint: ""
+    # An existing Secret holding a hub token, for hub search and config.json reads of gated or
+    # private repos. A model's weight download uses its own secret.
+    tokenSecret:
+      name: ""
+      key: token
+  # Engine images models run on; empty keeps the spoke's (Dynamo 1.6.2 runtimes from nvcr.io).
+  # From a mirror, list the same images under enginePrepull.images.
+  engines:
+    sglang:
+      image: ""
+    vllm:
+      image: ""
+  # A NetworkPolicy per model admits only Switchyard to its frontend, so callers can't skip the
+  # gateway's checks. Needs a CNI that enforces NetworkPolicy.
+  isolateModels: true
+  # URL governance events are posted to as CloudEvents (decisions, contract, consumer and key
+  # changes). Empty: they are only logged.
+  auditSink: ""
+  # USD per GPU-hour, for show-back.
+  gpuHourPrice: ""
+  switchyard:
+    # Where callers reach the gateway, shown in the catalog; the in-cluster service when unset.
+    publicURL: ""
+    replicaCount: 2 # one replica made killing the gateway pod an 18 s outage
+    image:
+      repository: cedana/cedana-switchyard-test
+      tag: main   # last release v0.3.3
+      digest: # ignores tag if set
+      imagePullPolicy: IfNotPresent
+    service:
+      type: ClusterIP
+      port: 4000
+      nodePort: # only used when type is NodePort
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {memory: 512Mi}
+    # Outside providers a contract can send requests to, by name. format: openai_chat,
+    # openai_responses or anthropic_messages. Keys come from an existing Secret.
+    providers: {}
+    #  openai: {format: openai_chat, baseURL: https://api.openai.com/v1, secret: {name: provider-keys, key: openai}}
+    #  anthropic: {format: anthropic_messages, baseURL: https://api.anthropic.com/v1, secret: {name: provider-keys, key: anthropic}}
+    # OTLP collector for Switchyard's traces and metrics, e.g. http://otel-collector.monitoring:4318.
+    otlpEndpoint: ""
+  # Pulls these onto GPU nodes at install so a first model start skips the pull. Nodes are those
+  # with nvidia.com/gpu.product (GPU feature discovery) unless nodeSelector is set.
+  enginePrepull:
+    images:
+      - nvcr.io/nvidia/ai-dynamo/sglang-runtime:1.6.2
+    nodeSelector: {}
+    # Only the standard GPU taint: tolerating everything parks pods Pending on dead or tainted nodes.
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+  # GPU utilization and memory per model come from a DCGM exporter. The spoke finds one the GPU
+  # Operator or NVIDIA's chart runs; enable this only on clusters without one.
+  dcgmExporter:
+    enabled: false
+    image:
+      repository: nvcr.io/nvidia/k8s/dcgm-exporter
+      tag: 4.5.2-4.8.1-ubuntu22.04
+      digest:
+      imagePullPolicy: IfNotPresent
+    nodeSelector: {}
+    tolerations:
+      - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+
+# Subchart: NVIDIA Dynamo platform, the operator Token Factory's models run on (it applies the
+# nvidia.com CRDs itself at start). 1.6.x discovers workers through the Kubernetes API and uses
+# TCP/ZMQ planes, so neither NATS nor etcd is installed.
+dynamo:
+  enabled: false
+  global:
+    grove:
+      # Runs every DGD as a Grove PodCliqueSet unless annotated nvidia.com/enable-grove=false.
+      install: false
 
 # Subchart: NVIDIA device plugin, for clusters without one (e.g. plain k3s).
 # GFD (with its NFD) labels GPU nodes, which the plugin and the DCGM exporter select on.
@@ -302,7 +353,7 @@ csx:
     maxUnavailable: 99999
   tolerations: []
   affinity: {}
-  # Restrict CSX to labeled nodes; the controller marks only these nodes ready.
+  # Restrict CSX to labeled nodes.
   #   kubectl label nodes <node-name> cedana.ai/enabled=true
   #   nodeSelector: { cedana.ai/enabled: "true" }
   # Empty = all nodes (default).
@@ -365,170 +416,3 @@ csx:
   # as soon as the read opens, alongside it, instead of waiting for the read to close.
   # The checkpoint is cached sooner, at the cost of the copy sharing IO with the read.
   eagerCache: true
-
-kubernetesClusterDomain: cluster.local
-
-metricsService:
-  ports:
-    - name: https
-      port: 8443
-      protocol: TCP
-      targetPort: https
-  type: ClusterIP
-
-# Cluster monitoring. Prometheus scrapes cAdvisor, kube-state-metrics and the DCGM exporter
-# (GPU nodes only), and remote-writes the series Cedana keeps to Vector, which adds node host
-# metrics and ships them to config.url.
-clusterMetrics:
-  enabled: false
-
-# Subchart: Prometheus, a short-retention relay; Cedana stores the series.
-prometheus:
-  fullnameOverride: prometheus
-  alertmanager:
-    enabled: false
-  prometheus-pushgateway:
-    enabled: false
-  # Vector's host_metrics covers node CPU, memory and filesystems.
-  prometheus-node-exporter:
-    enabled: false
-  kube-state-metrics:
-    collectors: [pods]
-  server:
-    retention: 2h
-    persistentVolume:
-      enabled: false
-    global:
-      scrape_interval: 30s
-      evaluation_interval: 30s
-    remoteWrite:
-      # Vector's prometheus_remote_write source, in this namespace.
-      - url: http://vector:9090
-        write_relabel_configs:
-          - source_labels: [__name__]
-            regex: kube_pod_info|container_(cpu_usage_seconds_total|cpu_user_seconds_total|cpu_system_seconds_total|memory_usage_bytes|memory_working_set_bytes|memory_rss|memory_cache)|DCGM_FI_DEV_(GPU_UTIL|MEM_COPY_UTIL|FB_FREE|FB_USED|GPU_TEMP|POWER_USAGE)
-            action: keep
-  serverFiles:
-    prometheus.yml:
-      # Replaces the chart's scrape-everything defaults. `collector` is the tag Cedana routes on.
-      scrape_configs:
-        - job_name: cadvisor
-          scheme: https
-          tls_config:
-            ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-            insecure_skip_verify: true
-          bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
-          kubernetes_sd_configs:
-            - role: node
-          relabel_configs:
-            - target_label: __address__
-              replacement: kubernetes.default.svc:443
-            - source_labels: [__meta_kubernetes_node_name]
-              target_label: __metrics_path__
-              replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
-            - source_labels: [__meta_kubernetes_node_name]
-              target_label: host
-            - target_label: collector
-              replacement: cadvisor
-          metric_relabel_configs:
-            - source_labels: [__name__]
-              regex: container_(cpu|memory)_.+
-              action: keep
-        - job_name: kube-state-metrics
-          kubernetes_sd_configs:
-            - role: pod
-              namespaces:
-                own_namespace: true
-          relabel_configs:
-            - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_name]
-              regex: kube-state-metrics;http
-              action: keep
-            - target_label: collector
-              replacement: kube-state-metrics
-        - job_name: dcgm
-          kubernetes_sd_configs:
-            - role: pod
-              namespaces:
-                own_namespace: true
-          relabel_configs:
-            - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_name]
-              regex: dcgm-exporter;metrics
-              action: keep
-            - source_labels: [__meta_kubernetes_pod_node_name]
-              target_label: host
-            - target_label: collector
-              replacement: dcgm
-# Subchart: Vector, one agent per node (config in templates/metrics/vector-config.yaml).
-vector:
-  fullnameOverride: vector
-  role: "Agent"
-  # host_metrics must run on every node, GPU nodes included.
-  tolerations:
-    - operator: Exists
-  env:
-    - name: SPEC_NODE_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: spec.nodeName
-    - name: CEDANA_AUTH_TOKEN
-      valueFrom:
-        secretKeyRef:
-          name: vector-credentials
-          key: cedanaAuthToken
-  existingConfigMaps:
-    - vector-config
-  dataDir: "/vector-data"
-  containerPorts:
-    - name: prom-write
-      containerPort: 9090
-      protocol: TCP
-  service:
-    enabled: true
-    ports:
-      - name: prom-write
-        port: 9090
-        protocol: TCP
-        targetPort: 9090
-  defaultVolumes:
-    - name: var-lib
-      hostPath:
-        path: "/var/lib/"
-    - name: procfs
-      hostPath:
-        path: "/proc"
-    - name: sysfs
-      hostPath:
-        path: "/sys"
-  defaultVolumeMounts:
-    - name: var-lib
-      mountPath: "/var/lib"
-      readOnly: true
-    - name: procfs
-      mountPath: "/host/proc"
-      readOnly: true
-    - name: sysfs
-      mountPath: "/host/sys"
-      readOnly: true
-  persistence:
-    hostPath:
-      enabled: true
-      path: "/var/lib/vector"
-
-# Subchart: DCGM exporter, on nodes labeled by GPU feature discovery or the GPU operator.
-dcgm-exporter:
-  fullnameOverride: dcgm-exporter
-  serviceMonitor:
-    enabled: false
-  tolerations:
-    - operator: Exists
-  affinity:
-    nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: nvidia.com/gpu.present
-                operator: In
-                values: ["true"]
-          - matchExpressions:
-              - key: nvidia.com/gpu.product
-                operator: Exists

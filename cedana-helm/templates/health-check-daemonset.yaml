@@ -79,21 +79,6 @@ spec:
             successThreshold: 1
             timeoutSeconds: 3
           env:
-            - name: CEDANA_CLUSTER_ID
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
-                  key: cluster-id
-            - name: CEDANA_AUTH_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: {{ template "cedana-helm.secretName" . }}
-                  key: auth-token
-            - name: CEDANA_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
-                  key: url
             - name: CEDANA_ADDRESS
               valueFrom: 
                 configMapKeyRef:
@@ -211,11 +196,11 @@ spec:
                 configMapKeyRef:
                   name: {{ template "cedana-helm.configMapName" . }}
                   key: plugins-criu-version
-            - name: CEDANA_PLUGINS_CONTAINERD_RUNTIME_VERSION
+            - name: CEDANA_PLUGINS_OCI_RUNTIME_VERSION
               valueFrom:
                 configMapKeyRef:
                   name: {{ template "cedana-helm.configMapName" . }}
-                  key: plugins-containerd-runtime-version
+                  key: plugins-oci-runtime-version
             - name: CEDANA_PLUGINS_GPU_VERSION
               valueFrom:
                 configMapKeyRef:
@@ -250,9 +235,6 @@ spec:
               value: "cg_none"
             - name: CEDANA_CLIENT_WAIT_FOR_READY
               value: "true"
-            # Token Factory has no propagator, so no remote DB.
-            - name: CEDANA_DB_REMOTE
-              value: {{ not .Values.tokenFactory.enabled | quote }}
             - name: CEDANA_AWS_CREDENTIALS_MODE
               value: {{ include "cedana-helm.awsCredentialsMode" . | quote }}
             {{- if eq (include "cedana-helm.awsCredentialsMode" .) "static" }}

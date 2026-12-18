@@ -3,10 +3,6 @@
 
 {{- /* Direct values from .Values.config */ -}}
 {{- $configKeysFromValuesConfig := list
-  "clusterId"
-  "url"
-  "authToken"
-  "sqsQueueUrl"
   "address"
   "protocol"
   "checkpointDir"
@@ -29,7 +25,7 @@
   "gpuMemRingBufSize"
   "pluginsBuilds"
   "pluginsCriuVersion"
-  "pluginsContainerdRuntimeVersion"
+  "pluginsOciRuntimeVersion"
   "pluginsGpuVersion"
   "pluginsStreamerVersion"
   "pluginsCriuNvidiaDev"

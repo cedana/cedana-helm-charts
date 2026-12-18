@@ -1,16 +1,19 @@
+{{- if .Values.tokenFactory.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: switchyard-config
-  labels: {{- include "cedana-token-factory.labels" . | nindent 4 }}
+  labels: {{- include "cedana-helm.labels" . | nindent 4 }}
 data:
   config.toml: |
     schema_version = 1
 
     [token_factory]
-    url = "http://tokenfactory.{{ .Release.Namespace }}.svc:8090"
+    url = "https://{{ include "cedana-helm.spokeName" . }}.{{ .Release.Namespace }}.svc:8090"
+    # The spoke's own CA, which it publishes in the ConfigMap <spoke>-ca.
+    ca_file = "/etc/cedana-spoke/ca.crt"
     {{- $envs := dict }}
-    {{- range $name, $p := .Values.switchyard.providers }}
+    {{- range $name, $p := .Values.tokenFactory.switchyard.providers }}
     {{- $env := printf "PROVIDER_KEY_%s" ($name | upper | replace "-" "_") }}
     {{- if hasKey $envs $env }}
     {{- fail (printf "switchyard.providers %s and %s both map to env %s; rename one" (get $envs $env) $name $env) }}
@@ -31,9 +34,9 @@ metadata:
   name: switchyard
   labels:
     app: switchyard
-    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+    {{- include "cedana-helm.labels" . | nindent 4 }}
 spec:
-  replicas: {{ .Values.switchyard.replicaCount }}
+  replicas: {{ .Values.tokenFactory.switchyard.replicaCount }}
   selector:
     matchLabels: {app: switchyard}
   template:
@@ -44,12 +47,12 @@ spec:
         prometheus.io/path: /metrics
       labels:
         app: switchyard
-        {{- include "cedana-token-factory.labels" . | nindent 8 }}
+        {{- include "cedana-helm.labels" . | nindent 8 }}
     spec:
       # 30 s for in-flight requests to finish, then up to 10 s to send their usage to the spoke.
       terminationGracePeriodSeconds: 45
-      {{- include "cedana-token-factory.imagePullSecrets" . | nindent 6 }}
-      {{- if gt (int .Values.switchyard.replicaCount) 1 }}
+      {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
+      {{- if gt (int .Values.tokenFactory.switchyard.replicaCount) 1 }}
       # Replicas on different nodes, so losing one node never takes the gateway down.
       affinity:
         podAntiAffinity:
@@ -62,8 +65,8 @@ spec:
       {{- end }}
       containers:
         - name: switchyard
-          image: {{ include "cedana-token-factory.image" (list $ .Values.switchyard.image) }}
-          imagePullPolicy: {{ .Values.switchyard.image.imagePullPolicy }}
+          image: {{ include "cedana-helm.image" (list . .Values.tokenFactory.switchyard.image) }}
+          imagePullPolicy: {{ .Values.tokenFactory.switchyard.image.imagePullPolicy }}
           args: ["--config", "/etc/switchyard/config.toml"]
           ports:
             - name: http
@@ -72,7 +75,7 @@ spec:
             - name: TOKENFACTORY_GATEWAY_TOKEN
               valueFrom:
                 secretKeyRef: {name: tokenfactory-gateway, key: token}
-            {{- with .Values.observability.otlpEndpoint }}
+            {{- with .Values.tokenFactory.switchyard.otlpEndpoint }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ . | quote }}
             - name: OTEL_TRACES_EXPORTER
@@ -82,7 +85,7 @@ spec:
             - name: OTEL_SERVICE_NAME
               value: switchyard
             {{- end }}
-            {{- range $name, $p := .Values.switchyard.providers }}
+            {{- range $name, $p := .Values.tokenFactory.switchyard.providers }}
             {{- if $p.secret }}
             - name: PROVIDER_KEY_{{ $name | upper | replace "-" "_" }}
               valueFrom:
@@ -97,15 +100,22 @@ spec:
             httpGet: {path: /health, port: http}
             initialDelaySeconds: 10
             periodSeconds: 30
-          resources: {{- toYaml .Values.switchyard.resources | nindent 12 }}
+          resources: {{- toYaml .Values.tokenFactory.switchyard.resources | nindent 12 }}
           volumeMounts:
             - name: config
               mountPath: /etc/switchyard
+            - name: spoke-ca
+              mountPath: /etc/cedana-spoke
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: switchyard-config
-{{- if gt (int .Values.switchyard.replicaCount) 1 }}
+        # Created by the spoke when it first starts: the pod waits for it.
+        - name: spoke-ca
+          configMap:
+            name: {{ include "cedana-helm.spokeName" . }}-ca
+{{- if gt (int .Values.tokenFactory.switchyard.replicaCount) 1 }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -123,14 +133,15 @@ metadata:
   name: switchyard
   labels:
     app: switchyard
-    {{- include "cedana-token-factory.labels" . | nindent 4 }}
+    {{- include "cedana-helm.labels" . | nindent 4 }}
 spec:
-  type: {{ .Values.switchyard.service.type }}
+  type: {{ .Values.tokenFactory.switchyard.service.type }}
   selector: {app: switchyard}
   ports:
     - name: http
-      port: {{ .Values.switchyard.service.port }}
+      port: {{ .Values.tokenFactory.switchyard.service.port }}
       targetPort: http
-      {{- if and (eq .Values.switchyard.service.type "NodePort") .Values.switchyard.service.nodePort }}
-      nodePort: {{ .Values.switchyard.service.nodePort }}
+      {{- if and (eq .Values.tokenFactory.switchyard.service.type "NodePort") .Values.tokenFactory.switchyard.service.nodePort }}
+      nodePort: {{ .Values.tokenFactory.switchyard.service.nodePort }}
       {{- end }}
+{{- end }}
