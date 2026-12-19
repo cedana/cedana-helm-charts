@@ -30,6 +30,7 @@ jobs:
           helm lint cedana-helm
           helm dependency build cedana-token-factory
           helm lint cedana-token-factory --set clusterId=ci --set agentToken=ci
+          helm template test cedana-token-factory --set clusterId=ci --set agentToken=ci --set url=https://ci.example --set models=null --set huggingface=null --set engines=null > /dev/null
 
   version:
     name: Version
