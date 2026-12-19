@@ -39,9 +39,12 @@ capture:
 
 models:
   # A host directory on a filesystem every GPU node mounts (e.g. the shared filesystem CSX
-  # persists to). Weights and Trainer saves go there instead of each node's
-  # /var/lib/cedana/models, so a trained model serves from any node and a Trainer wakes on any
-  # free GPU. Empty keeps them on each node.
+  # persists to). Trained weights and Trainer saves go to its trained/ directory instead of each
+  # node's /var/lib/cedana/models/trained, so a trained model serves from any node and a Trainer
+  # wakes on any free GPU; base weights, merged LoRAs and the Trainer install stay on each node.
+  # Empty keeps everything on each node. Before setting this on a cluster with existing trained
+  # weights or saves, copy each node's /var/lib/cedana/models/trained into <sharedDir>/trained
+  # so they aren't hidden.
   sharedDir: ""
   # A host directory holding libstableid.so (Cedana's stable-id shim). Trainers that park
   # preload it so their SQLite database keeps one lock table across a restore. Empty: none.
