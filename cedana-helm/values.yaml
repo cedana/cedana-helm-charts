@@ -72,8 +72,9 @@ config:
   pluginsOciRuntimeVersion: main            # last release v0.0.1
   pluginsGpuVersion: main                   # last release v0.8.15
   pluginsStreamerVersion: main              # last release v0.1.6
-  # The node plugins (criu, GPU, OCI runtime, streamer) as one image, pulled through imageRegistry and
-  # installed from the node. Set, it overrides the plugin versions above; empty, each plugin is
+  # The node plugins (criu, OCI runtime, streamer) as one image, pulled through imageRegistry and
+  # installed from the node. Set, it overrides the plugin versions above but the GPU plugin's, which
+  # is never in it (only organizations entitled to GPUs may have it); empty, each plugin is
   # downloaded at its version from Cedana Cloud's registry, through the spoke.
   pluginsImage:
     repository: cedana/cedana-plugins-test
