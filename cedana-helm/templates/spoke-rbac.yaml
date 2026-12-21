@@ -38,6 +38,11 @@ rules:
   resources: ["configmaps"]
   resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]
   verbs: ["get", "update"]
+# The release an admin picked for the nodes, kept in the spoke's namespace (not by Helm).
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: [{{ printf "%s-release" (include "cedana-helm.spokeName" .) | quote }}]
+  verbs: ["get", "update"]
 - apiGroups: ["apps"]
   resources: ["replicasets"]
   verbs: ["get", "list", "watch"]

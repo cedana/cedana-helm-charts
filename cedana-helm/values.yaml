@@ -131,6 +131,8 @@ daemonHelper:
     name: cedana-helper
     automount: false
     annotations: {}
+  # Its tag is the Cedana release this install names, which the nodes run until an admin picks
+  # another in the UI (see the README's "Releases and upgrades").
   image:
     repository: cedana/cedana-helper-test
     tag: main   # last release v0.9.415

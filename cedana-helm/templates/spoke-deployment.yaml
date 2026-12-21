@@ -68,6 +68,8 @@ spec:
         - --data-dir=/var/lib/cedana-spoke
         - --auth={{ .Values.spoke.auth }}
         - --telemetry-max-size={{ .Values.spoke.telemetry.maxSize }}
+        # The release this install names: the helper's cedana. An admin may pick another for the nodes.
+        - --installed-release={{ .Values.daemonHelper.image.tag }}
         {{- with .Values.spoke.clusterId }}
         - --cluster-id={{ . }}
         {{- end }}

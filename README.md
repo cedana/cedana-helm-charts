@@ -130,15 +130,29 @@ own directory.
 Callers present a Kubernetes token, and RBAC on the API group `cedana.ai` decides what they may
 do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRoles:
 
-- `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies, usage and logs, and Token Factory's models, contracts, consumers, providers, rollouts and trainers. Part of the built-in `view` role.
+- `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies, usage, logs and releases, and Token Factory's models, contracts, consumers, providers, rollouts and trainers. Part of the built-in `view` role.
 - `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, manage policies, manage Token Factory's models, contracts, consumers, rollouts and trainers, and chat with models. Part of `edit`.
-- `cedana-admin`: everything, including checkpoint files and Token Factory's providers. Part of `admin`, and bound to the group `cedana:admins`.
+- `cedana-admin`: everything, including checkpoint files, picking the nodes' release and Token Factory's providers. Part of `admin`, and bound to the group `cedana:admins`.
 - `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
 
 The chart also binds `cedana-viewer` to the group `cedana:support`: Cedana's staff, with a
 short-lived support token Cedana Cloud issues for your organization, can read (never change) the
 cluster through its gateway when `spoke.enrollment.remoteControl` is on. Set
 `spoke.enrollment.support=false` to leave the binding out.
+
+#### Releases and upgrades
+
+The cluster runs one Cedana release: the helper image's (`daemonHelper.image.tag`), with each plugin
+at the version under `config` (`pluginsCriuVersion`, `pluginsGpuVersion`, ...), any of which you can
+override. An admin (`cedana-admin`) can move the nodes to another release from the UI's Settings
+page, or follow the `stable` channel there to take each new release as it is published. The spoke
+keeps the pick in the ConfigMap `cedana-spoke-release` and gives each node the release's `cedana`
+and plugins, from Cedana Cloud's registry through the spoke, only once no Cedana workload runs on
+it, so a running workload never has its plugins replaced under it. A picked release brings its own
+plugin versions; a plugin the chart turns off (`pluginsGpuVersion: none`, no streams) stays off.
+
+The spoke, helper, UI and Switchyard images change only with `helm upgrade`. An upgrade to a chart
+that names another release makes the nodes run that release again, over an earlier pick.
 
 #### Shared Memory (SHM) Configuration
 
