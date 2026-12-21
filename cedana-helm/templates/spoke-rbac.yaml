@@ -78,7 +78,7 @@ rules:
 # The models it serves, through the Dynamo operator.
 - apiGroups: ["nvidia.com"]
   resources: ["dynamographdeployments"]
-  verbs: ["get", "list", "watch", "create", "update", "patch"]
+  verbs: ["get", "list", "watch", "create", "patch"]
 # A worker on a contracted Trainer's node is marked first to go on a scale-down
 # (pod-deletion-cost).
 - apiGroups: [""]
@@ -98,14 +98,14 @@ rules:
 # One per model: only Switchyard may reach its frontend. One per Trainer: only the spoke.
 - apiGroups: ["networking.k8s.io"]
   resources: ["networkpolicies"]
-  verbs: ["get", "create", "patch"]
-# One Deployment and Service per Trainer, applied server-side.
+  verbs: ["create", "patch"]
+# One Deployment and Service per Trainer, and a loop runner's Deployment, applied server-side.
 - apiGroups: ["apps"]
   resources: ["deployments"]
-  verbs: ["get", "create", "patch"]
+  verbs: ["create", "patch"]
 - apiGroups: [""]
   resources: ["services"]
-  verbs: ["get", "create", "patch"]
+  verbs: ["create", "patch"]
 {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -150,9 +150,6 @@ rules:
 - apiGroups: ["apps"]
   resources: ["deployments"]
   verbs: ["list", "delete"]
-- apiGroups: [""]
-  resources: ["events"]
-  verbs: ["create", "patch"]
 {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
