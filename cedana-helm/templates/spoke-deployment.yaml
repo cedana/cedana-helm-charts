@@ -117,6 +117,12 @@ spec:
         {{- with .huggingface.endpoint }}
         - --hf-endpoint={{ . }}
         {{- end }}
+        {{- with .models.sharedDir }}
+        - --shared-models-dir={{ . }}
+        {{- end }}
+        {{- with .models.trainerStableIdDir }}
+        - --trainer-stable-id-dir={{ . }}
+        {{- end }}
         {{- with .engines.sglang.image }}
         - --sglang-image={{ . }}
         {{- end }}

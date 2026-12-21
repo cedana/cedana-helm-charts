@@ -79,6 +79,15 @@ rules:
 - apiGroups: ["nvidia.com"]
   resources: ["dynamographdeployments"]
   verbs: ["get", "list", "watch", "create", "update", "patch"]
+# A worker on a contracted Trainer's node is marked first to go on a scale-down
+# (pod-deletion-cost).
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["patch"]
+# An improvement loop's held-out gate tasks, read once per request (no watch).
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get"]
 # The Infrastructure page: volumes of the spoke, Cedana and the models.
 - apiGroups: [""]
   resources: ["persistentvolumeclaims"]
@@ -128,14 +137,19 @@ metadata:
     {{- include "cedana-helm.labels" . | nindent 4 }}
 rules:
 {{- if .Values.tokenFactory.enabled }}
-# Token Factory's API keys. It adds its own `ui` key; create can't name a Secret.
+# Token Factory's API keys are read here directly. It adds its own `ui` key with the rule
+# below, which create can't narrow by name.
 - apiGroups: [""]
   resources: ["secrets"]
   resourceNames: ["tokenfactory-keys"]
-  verbs: ["get", "patch"]
+  verbs: ["get"]
+# Improvement loop runners run here: each one's key, code, state volume and Deployment.
 - apiGroups: [""]
-  resources: ["secrets"]
-  verbs: ["create"]
+  resources: ["secrets", "configmaps", "persistentvolumeclaims"]
+  verbs: ["create", "patch", "delete"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["list", "delete"]
 - apiGroups: [""]
   resources: ["events"]
   verbs: ["create", "patch"]
