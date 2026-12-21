@@ -128,10 +128,15 @@ own directory.
 Callers present a Kubernetes token, and RBAC on the API group `cedana.ai` decides what they may
 do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRoles:
 
-- `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies and logs. Part of the built-in `view` role.
-- `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, and manage policies. Part of `edit`.
-- `cedana-admin`: everything, including checkpoint files. Part of `admin`, and bound to the group `cedana:admins`.
+- `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies, usage and logs, and Token Factory's models, contracts, consumers, providers, rollouts and trainers. Part of the built-in `view` role.
+- `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, manage policies, manage Token Factory's models, contracts, consumers, rollouts and trainers, and chat with models. Part of `edit`.
+- `cedana-admin`: everything, including checkpoint files and Token Factory's providers. Part of `admin`, and bound to the group `cedana:admins`.
 - `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
+
+The chart also binds `cedana-viewer` to the group `cedana:support`: Cedana's staff, with a
+short-lived support token Cedana Cloud issues for your organization, can read (never change) the
+cluster through its gateway when `spoke.enrollment.remoteControl` is on. Set
+`spoke.enrollment.support=false` to leave the binding out.
 
 #### Shared Memory (SHM) Configuration
 
