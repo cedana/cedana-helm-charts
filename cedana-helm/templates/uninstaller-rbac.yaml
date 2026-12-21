@@ -72,10 +72,6 @@ rules:
     resources: ["configmaps"]
     resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]
     verbs: ["delete"]
-  - apiGroups: ["admissionregistration.k8s.io"]
-    resources: ["mutatingwebhookconfigurations"]
-    resourceNames: ["cedana-pd-disagg"]
-    verbs: ["delete"]
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1

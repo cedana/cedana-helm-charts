@@ -50,7 +50,8 @@ helm install cedana ./cedana-helm -n cedana-system --create-namespace \
   --set spoke.enrollment.token=$ENROLLMENT_TOKEN
 ```
 
-On k3s add `-f cedana-helm/values-k3s.yaml` and
+On k3s (started after the NVIDIA container toolkit is installed, with `--default-runtime nvidia`)
+add `-f cedana-helm/values-k3s.yaml` and
 `--set tokenFactory.switchyard.service.type=NodePort --set tokenFactory.switchyard.service.nodePort=30400`;
 the gateway then listens on `http://<node IP>:30400`.
 
@@ -90,7 +91,7 @@ helm install cedana ./cedana-helm \
   --set daemonHelper.nodeSelector."cedana\.ai/enabled"=true
 ```
 
-## EKS Pod Identity for S3 checkpoints
+#### EKS Pod Identity for S3 checkpoints
 
 The helper and health-check DaemonSets use a dedicated `cedana-helper` ServiceAccount. The chart does not install the EKS Pod Identity Agent, create IAM roles or policies, or create Pod Identity associations.
 

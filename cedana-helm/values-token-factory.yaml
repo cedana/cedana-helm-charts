@@ -12,6 +12,5 @@ dynamo:
   enabled: true
 
 config:
-  gpuDedupEnabled: true
   # A woken model's restore should not pay the CUDA driver's first-use cost.
   gpuKeepWarm: true

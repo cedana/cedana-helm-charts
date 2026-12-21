@@ -29,6 +29,7 @@ jobs:
       - name: Lint and render helm chart
         run: |
           set -e
+          # shellcheck disable=SC2086 # $values splits into helm flags on purpose
           for values in "--set spoke.enrollment.token=x" "--set imageRegistry=" \
               "-f cedana-helm/values-token-factory.yaml --set spoke.enrollment.token=x" \
               "-f cedana-helm/values-k3s.yaml --set spoke.enrollment.token=x"; do
@@ -52,7 +53,7 @@ jobs:
         run: |
           VERSION=$REF_NAME
           # strip v
-          echo Version: ${VERSION#v}
+          echo "Version: ${VERSION#v}"
           echo "VERSION=${VERSION#v}" >> "$GITHUB_OUTPUT"
 
       - name: Check helm versions

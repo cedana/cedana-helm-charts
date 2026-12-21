@@ -69,8 +69,8 @@ spec:
               POD_NAME=$(hostname);
               echo "Waiting for all DaemonSet pods to be Ready...";
               while true; do
-                PODS_WITH_INIT=$(kubectl get pods -l $SELECTOR -n $POD_NAMESPACE -o json | jq '[.items[] | select(.status.initContainerStatuses[]? | select(.name=="uninstaller" and (.state.running != null or .state.waiting != null or .state.terminated != null)))] | length')
-                READY_PODS=$(kubectl get pods -l $SELECTOR -n $POD_NAMESPACE -o json | jq '[.items[] | select(.status.phase=="Running" and ([.status.conditions[]? | select(.type=="Ready" and .status=="True") ] | length) > 0)] | length')
+                PODS_WITH_INIT=$(kubectl get pods -l "$SELECTOR" -n "$POD_NAMESPACE" -o json | jq '[.items[] | select(.status.initContainerStatuses[]? | select(.name=="uninstaller" and (.state.running != null or .state.waiting != null or .state.terminated != null)))] | length')
+                READY_PODS=$(kubectl get pods -l "$SELECTOR" -n "$POD_NAMESPACE" -o json | jq '[.items[] | select(.status.phase=="Running" and ([.status.conditions[]? | select(.type=="Ready" and .status=="True") ] | length) > 0)] | length')
                 if [ "$READY_PODS" -eq "$PODS_WITH_INIT" ] && [ "$PODS_WITH_INIT" -gt 0 ]; then
                   break
                 fi
@@ -82,7 +82,7 @@ spec:
               sleep 2
 
               echo "All pods are ready. Determining leader...";
-              LEADER=$(kubectl get pods -l $SELECTOR -n $POD_NAMESPACE --sort-by=.metadata.name -o jsonpath='{.items[0].metadata.name}')
+              LEADER=$(kubectl get pods -l "$SELECTOR" -n "$POD_NAMESPACE" --sort-by=.metadata.name -o jsonpath='{.items[0].metadata.name}')
               echo "Leader determined: $LEADER"
               echo "Current pod: $POD_NAME"
 
@@ -90,14 +90,12 @@ spec:
                 echo "I am the leader ($POD_NAME)";
                 echo "Removing the cedana.ai/ready label from all nodes";
                 kubectl label nodes --all cedana.ai/ready-;
-                echo "Removing the P/D disagg webhook";
-                kubectl delete mutatingwebhookconfiguration cedana-pd-disagg --ignore-not-found;
                 echo "Removing the spoke's CA from every namespace";
                 for ns in $(kubectl get namespaces -o jsonpath='{.items[*].metadata.name}'); do
                   kubectl -n "$ns" delete configmap {{ printf "%s-ca" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
                 done;
                 {{- if .Values.tokenFactory.enabled }}
-                kubectl -n $POD_NAMESPACE delete secret tokenfactory-keys --ignore-not-found;
+                kubectl -n "$POD_NAMESPACE" delete secret tokenfactory-keys --ignore-not-found;
                 {{- end }}
                 # The namespace isn't the chart's, so it stays. Helm keeps the uninstaller's own
                 # objects; each plain delete would revoke the permission the next needs, so they
@@ -105,14 +103,14 @@ spec:
                 echo "Removing the uninstaller";
                 DS={{ include "cedana-helm.fullname" . }}-uninstaller;
                 owner() { printf '{"metadata":{"ownerReferences":[{"apiVersion":"%s","kind":"%s","name":"%s","uid":"%s"}]}}' "$1" "$2" "$3" "$4"; }
-                CR_UID=$(kubectl get clusterrole $DS-clusterrole -o jsonpath='{.metadata.uid}');
-                DS_UID=$(kubectl -n $POD_NAMESPACE get daemonset $DS -o jsonpath='{.metadata.uid}');
-                kubectl patch clusterrolebinding $DS-crb --type merge -p "$(owner rbac.authorization.k8s.io/v1 ClusterRole $DS-clusterrole $CR_UID)";
-                for obj in serviceaccount/$DS-sa role/$DS-role rolebinding/$DS-rb; do
-                  kubectl -n $POD_NAMESPACE patch $obj --type merge -p "$(owner apps/v1 DaemonSet $DS $DS_UID)";
+                CR_UID=$(kubectl get clusterrole "$DS-clusterrole" -o jsonpath='{.metadata.uid}');
+                DS_UID=$(kubectl -n "$POD_NAMESPACE" get daemonset "$DS" -o jsonpath='{.metadata.uid}');
+                kubectl patch clusterrolebinding "$DS-crb" --type merge -p "$(owner rbac.authorization.k8s.io/v1 ClusterRole "$DS-clusterrole" "$CR_UID")";
+                for obj in "serviceaccount/$DS-sa" "role/$DS-role" "rolebinding/$DS-rb"; do
+                  kubectl -n "$POD_NAMESPACE" patch "$obj" --type merge -p "$(owner apps/v1 DaemonSet "$DS" "$DS_UID")";
                 done;
-                kubectl delete clusterrole $DS-clusterrole;
-                kubectl -n $POD_NAMESPACE delete daemonset $DS --wait=false;
+                kubectl delete clusterrole "$DS-clusterrole";
+                kubectl -n "$POD_NAMESPACE" delete daemonset "$DS" --wait=false;
               else
                 echo "Not the leader ($POD_NAME), exiting.";
               fi

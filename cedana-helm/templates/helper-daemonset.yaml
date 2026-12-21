@@ -38,13 +38,9 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      tolerations:
-      # Nodes an earlier release's controller tainted not-ready; the helper must still land there.
-      - key: cedana.ai/not-ready
-        operator: Exists
-        effect: NoSchedule
       {{- with .Values.daemonHelper.tolerations }}
-        {{- toYaml . | nindent 6 }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
       {{- end }}
       {{- with .Values.daemonHelper.nodeSelector }}
       nodeSelector:
