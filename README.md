@@ -180,3 +180,7 @@ To uninstall completely, simply run:
 ```bash
 helm uninstall cedana -n cedana-system
 ```
+
+The uninstaller removes Cedana from the nodes and everything the chart and the spoke created, but
+not the namespace; if you made it with `--create-namespace`, delete it with
+`kubectl delete namespace cedana-system`.

@@ -96,8 +96,23 @@ spec:
                 for ns in $(kubectl get namespaces -o jsonpath='{.items[*].metadata.name}'); do
                   kubectl -n "$ns" delete configmap {{ printf "%s-ca" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
                 done;
-                echo "Deleting the namespace ($POD_NAMESPACE)...";
-                kubectl delete namespace $POD_NAMESPACE --wait=true;
+                {{- if .Values.tokenFactory.enabled }}
+                kubectl -n $POD_NAMESPACE delete secret tokenfactory-keys --ignore-not-found;
+                {{- end }}
+                # The namespace isn't the chart's, so it stays. Helm keeps the uninstaller's own
+                # objects; each plain delete would revoke the permission the next needs, so they
+                # are made dependents of its ClusterRole and DaemonSet, deleted last.
+                echo "Removing the uninstaller";
+                DS={{ include "cedana-helm.fullname" . }}-uninstaller;
+                owner() { printf '{"metadata":{"ownerReferences":[{"apiVersion":"%s","kind":"%s","name":"%s","uid":"%s"}]}}' "$1" "$2" "$3" "$4"; }
+                CR_UID=$(kubectl get clusterrole $DS-clusterrole -o jsonpath='{.metadata.uid}');
+                DS_UID=$(kubectl -n $POD_NAMESPACE get daemonset $DS -o jsonpath='{.metadata.uid}');
+                kubectl patch clusterrolebinding $DS-crb --type merge -p "$(owner rbac.authorization.k8s.io/v1 ClusterRole $DS-clusterrole $CR_UID)";
+                for obj in serviceaccount/$DS-sa role/$DS-role rolebinding/$DS-rb; do
+                  kubectl -n $POD_NAMESPACE patch $obj --type merge -p "$(owner apps/v1 DaemonSet $DS $DS_UID)";
+                done;
+                kubectl delete clusterrole $DS-clusterrole;
+                kubectl -n $POD_NAMESPACE delete daemonset $DS --wait=false;
               else
                 echo "Not the leader ($POD_NAME), exiting.";
               fi
