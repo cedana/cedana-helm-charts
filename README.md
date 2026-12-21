@@ -57,7 +57,8 @@ the gateway then listens on `http://<node IP>:30400`.
 
 Behind a Hugging Face mirror or a private registry, set `tokenFactory.huggingface.endpoint` and
 `tokenFactory.engines.sglang.image` / `tokenFactory.engines.vllm.image` (list the same images under
-`tokenFactory.enginePrepull.images`). `tokenFactory.huggingface.tokenSecret.name` (key
+`tokenFactory.enginePrepull.images`), and `tokenFactory.loopImage` for improvement loop runners (an image
+with the runner's requirements installed). `tokenFactory.huggingface.tokenSecret.name` (key
 `tokenFactory.huggingface.tokenSecret.key`, default `token`) names an existing Secret whose hub token
 the spoke uses for gated repos.
 
