@@ -70,6 +70,9 @@ spec:
         - --telemetry-max-size={{ .Values.spoke.telemetry.maxSize }}
         # The release this install names: the helper's cedana. An admin may pick another for the nodes.
         - --installed-release={{ .Values.daemonHelper.image.tag }}
+        # What it sets for each plugin: those apart from that release show in Settings, since a
+        # picked release replaces them.
+        - --install-components={{ with .Values.config }}criu={{ .pluginsCriuVersion }},gpu={{ .pluginsGpuVersion }},streamer={{ .pluginsStreamerVersion }},oci-runtime={{ .pluginsOciRuntimeVersion }},plugins-image={{ .pluginsImage.tag }}{{ end }}
         {{- with .Values.spoke.clusterId }}
         - --cluster-id={{ . }}
         {{- end }}
