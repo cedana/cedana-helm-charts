@@ -84,9 +84,7 @@ spec:
         {{- end }}
         {{- if or .Values.spoke.enrollment.token .Values.spoke.enrollment.existingSecret }}
         - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
-        {{- if .Values.spoke.enrollment.remoteControl }}
-        - --remote-control
-        {{- end }}
+        - --remote-control={{ .Values.spoke.enrollment.remoteControl }}
         {{- with .Values.spoke.enrollment.cloudUrl }}
         - --cloud={{ . }}
         {{- end }}

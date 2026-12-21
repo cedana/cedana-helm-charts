@@ -184,9 +184,10 @@ spoke:
     # On helm uninstall the cluster removes itself from Cedana Cloud with it.
     token: ""
     existingSecret: ""
-    # Let the organization's people reach this cluster through its gateway (the hosted URL).
-    # The cluster dials out; nothing dials in.
-    remoteControl: false
+    # Let the organization's people reach this cluster through its gateway (the hosted URL), as
+    # its RBAC allows. The cluster dials out; nothing dials in. false keeps it reachable only from
+    # inside the cluster.
+    remoteControl: true
     # With remoteControl, let Cedana's staff read (never change) this cluster through the gateway
     # to debug it, as the group cedana:support bound to cedana-viewer. They need a short-lived token
     # Cedana Cloud gives them for the organization.

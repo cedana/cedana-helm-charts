@@ -31,8 +31,9 @@ helm install cedana oci://registry-1.docker.io/cedana/cedana-helm --create-names
 ```
 
 `$ENROLLMENT_TOKEN` comes from the Cedana UI (Clusters, "Create enrollment token"). It enrolls the
-cluster with Cedana Cloud, which is where the nodes get Cedana's images and binaries from; add
-`--set spoke.enrollment.remoteControl=true` to reach the cluster from your hosted Cedana URL.
+cluster with Cedana Cloud, which is where the nodes get Cedana's images and binaries from, and
+lets your organization reach the cluster from your hosted Cedana URL; add
+`--set spoke.enrollment.remoteControl=false` to keep it reachable only from inside the cluster.
 Checkpoint, restore, policies and the cluster's own UI and API work without Cedana Cloud being
 reachable.
 
@@ -137,7 +138,7 @@ do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRol
 
 The chart also binds `cedana-viewer` to the group `cedana:support`: Cedana's staff, with a
 short-lived support token Cedana Cloud issues for your organization, can read (never change) the
-cluster through its gateway when `spoke.enrollment.remoteControl` is on. Set
+cluster through its gateway while `spoke.enrollment.remoteControl` is on (the default). Set
 `spoke.enrollment.support=false` to leave the binding out.
 
 #### Releases and upgrades
