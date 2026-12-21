@@ -284,6 +284,9 @@ tokenFactory:
       image: ""
     vllm:
       image: ""
+  # Image a contract's improvement loop runner runs in (it pip-installs the runner's requirements
+  # at start); empty is python:3.12-slim. From a mirror, an image with them installed.
+  loopImage: ""
   # A NetworkPolicy per model admits only Switchyard to its frontend, so callers can't skip the
   # gateway's checks. Needs a CNI that enforces NetworkPolicy.
   isolateModels: true

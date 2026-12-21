@@ -129,6 +129,9 @@ spec:
         {{- with .engines.vllm.image }}
         - --vllm-image={{ . }}
         {{- end }}
+        {{- with .loopImage }}
+        - --token-factory-loop-image={{ . }}
+        {{- end }}
         {{- end }}{{ end }}
         {{- with .Values.spoke.extraArgs }}
         {{- toYaml . | nindent 8 }}
