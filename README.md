@@ -186,3 +186,11 @@ helm uninstall cedana -n cedana-system
 The uninstaller removes Cedana from the nodes and everything the chart and the spoke created, but
 not the namespace; if you made it with `--create-namespace`, delete it with
 `kubectl delete namespace cedana-system`.
+
+An enrolled cluster also removes itself from Cedana Cloud first (a pre-delete hook runs
+`spoke deregister`): Cedana lists it as removed, with its usage kept, and installing it again with
+the same enrollment token enrolls it again. The hook gives up on Cedana Cloud after 10 seconds and
+still succeeds; only a hook pod that cannot start within a minute (its image cannot be pulled)
+fails the uninstall, and `helm uninstall --no-hooks` then skips it, leaving the cluster to be
+removed from Settings in the Cedana UI. A cluster that is gone without being uninstalled is removed
+there too; installed again, it needs a new enrollment token.

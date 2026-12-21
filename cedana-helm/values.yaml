@@ -179,6 +179,7 @@ spoke:
   enrollment:
     # The enrollment token from the Cedana UI, or the name of a Secret holding it under the key
     # enrollment-token. Leave both empty only with imageRegistry "" and your own imagePullSecrets.
+    # On helm uninstall the cluster removes itself from Cedana Cloud with it.
     token: ""
     existingSecret: ""
     # Let the organization's people reach this cluster through its gateway (the hosted URL).
