@@ -26,10 +26,15 @@ rules:
     resources: ["nodes", "pods"]
     verbs: ["get", "list", "watch"]
   # A worker whose restore failed is replaced, not restarted in its locked network; a filler
-  # is deleted when parked and created again to resume.
+  # is deleted when parked and created again to resume; a worker on a contracted Trainer's
+  # node is marked first to go on a scale-down (pod-deletion-cost).
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["create", "delete"]
+    verbs: ["create", "delete", "patch"]
+  # An improvement loop's held-out gate tasks, read once per request (no watch).
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
   # The Infrastructure page: volumes of the spoke, Cedana and the models.
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
@@ -148,14 +153,19 @@ rules:
   - apiGroups: [""]
     resources: ["events"]
     verbs: ["create", "patch"]
-  # API keys, in the spoke's own namespace only. It adds its own `ui` key (create can't name a Secret).
+  # Direct Secret reads stay on tokenfactory-keys; loop runner Secrets are created, patched and
+  # deleted namespace-wide (runner names are per contract), which also covers tokenfactory-keys.
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames: ["tokenfactory-keys"]
-    verbs: ["get", "patch"]
+    verbs: ["get"]
+  # Improvement loop runners run here: each one's key, code, state volume and Deployment.
   - apiGroups: [""]
-    resources: ["secrets"]
-    verbs: ["create"]
+    resources: ["secrets", "configmaps", "persistentvolumeclaims"]
+    verbs: ["create", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["list", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -261,13 +271,19 @@ spec:
             {{- with .Values.capture.retentionDays }}
             - --capture-retention-days={{ . }}
             {{- end }}
-            {{- with .Values.huggingface.endpoint }}
+            {{- with (.Values.huggingface | default dict).endpoint }}
             - --hf-endpoint={{ . }}
             {{- end }}
-            {{- with .Values.engines.sglang.image }}
+            {{- with (.Values.models | default dict).sharedDir }}
+            - --shared-models-dir={{ . }}
+            {{- end }}
+            {{- with (.Values.models | default dict).trainerStableIdDir }}
+            - --trainer-stable-id-dir={{ . }}
+            {{- end }}
+            {{- with ((.Values.engines | default dict).sglang | default dict).image }}
             - --sglang-image={{ . }}
             {{- end }}
-            {{- with .Values.engines.vllm.image }}
+            {{- with ((.Values.engines | default dict).vllm | default dict).image }}
             - --vllm-image={{ . }}
             {{- end }}
           env:
@@ -282,7 +298,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ . }}, key: token}
             {{- end }}
-            {{- with .Values.huggingface.tokenSecret }}
+            {{- with (.Values.huggingface | default dict).tokenSecret }}
             {{- if .name }}
             - name: HF_TOKEN
               valueFrom:
