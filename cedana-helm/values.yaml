@@ -172,11 +172,12 @@ spoke:
   # Who may call the API. kubernetes: callers present a Kubernetes token and RBAC on cedana.ai
   # decides what they may do. none: no checks.
   auth: kubernetes
-  # Enrollment with Cedana Cloud. Nothing local depends on it: an unenrolled cluster, or one that
-  # cannot reach Cedana Cloud, checkpoints and restores the same.
+  # Enrollment with Cedana Cloud, which serves the nodes Cedana's images and binaries: the token is
+  # also the imageRegistry login, so with the default imageRegistry the install needs it. Once
+  # installed, checkpoint and restore do not need Cedana Cloud to be reachable.
   enrollment:
     # The enrollment token from the Cedana UI, or the name of a Secret holding it under the key
-    # enrollment-token. With neither, the cluster stays unenrolled.
+    # enrollment-token. Leave both empty only with imageRegistry "" and your own imagePullSecrets.
     token: ""
     existingSecret: ""
     # Let the organization's people reach this cluster through its gateway (the hosted URL).

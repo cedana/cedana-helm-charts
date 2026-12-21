@@ -25,10 +25,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Lint helm chart
+      # helm lint reports a template's fail as INFO and passes: render every combination too.
+      - name: Lint and render helm chart
         run: |
-          helm lint cedana-helm
-          helm lint cedana-helm -f cedana-helm/values-token-factory.yaml
+          set -e
+          for values in "--set spoke.enrollment.token=x" "--set imageRegistry=" \
+              "-f cedana-helm/values-token-factory.yaml --set spoke.enrollment.token=x" \
+              "-f cedana-helm/values-k3s.yaml --set spoke.enrollment.token=x"; do
+            echo "::group::$values"
+            helm lint --strict cedana-helm -n cedana-system $values
+            helm template cedana cedana-helm -n cedana-system $values > /dev/null
+            echo "::endgroup::"
+          done
 
   version:
     name: Version
