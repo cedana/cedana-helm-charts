@@ -1,7 +1,7 @@
 name: Release
 
 # Releases are made by cedana-marshal: its release suite tests the chart at the release PR head, and
-# after merging, its release-publish pushes this tag. So a tag only checks and publishes the chart
+# after merging, its release-promote workflow pushes this tag. So a tag only checks and publishes the chart
 # (OCI + GitHub release); marshal posts one combined release summary.
 
 permissions:

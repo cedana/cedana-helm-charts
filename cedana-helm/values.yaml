@@ -25,7 +25,8 @@ config:
   protocol: unix
 
   # Specify path to directory for storing checkpoints.
-  # - `cedana://<path>` for Cedana-managed global storage
+  # - `cedana://<path>` for Cedana-managed global storage. Nodes write and read it directly in Cedana's
+  #   bucket, over HTTPS, with links Cedana Cloud signs, so it works only while Cedana Cloud does.
   # - `s3://<bucket>/<path>` for your S3 storage
   # - `<path>` for node-local storage (not recommended, as it won't be accessible across nodes)
   # - `csx://` for using Cedana's custom NFS backed storage solution (recommended)
@@ -37,7 +38,7 @@ config:
   #   See the `csx` key to configure NFS path, tmpfs limits, local disk limits and other config options.
   checkpointDir: "/tmp"
   # Specify the number of parallel streams to use for streaming checkpoint/restore operations.
-  # 0 means no streaming. n > 0 means n parallel streams (or number of pipes) to use.
+  # 0 means no streaming; otherwise the number of parallel streams (pipes) to use, at least 2.
   # Streaming ensures a low footprint by using memory efficiently with no intermediate
   # disk space required, although performance may be slightly better or worse depending on disk and network read/write speeds.
   checkpointStreams: 0
@@ -103,8 +104,8 @@ config:
 
   # Install the host packages Cedana needs (CRIU's libraries, iptables, pidof, ...) when they are
   # missing (installed packages are never upgraded). Set to false for no package changes on the node: the
-  # helper's setup then only logs what is missing with the commands that install it, and
-  # `cedana k8s deps-script` prints the full script, e.g. to run in the node image.
+  # helper's setup then only logs what is missing with the commands that install it, e.g. to run in
+  # the node image.
   installDeps: true
 
   # Uncomment, to use custom pre-existing secret
@@ -114,9 +115,6 @@ config:
 
 hostConfig:
   containerdAddress: /run/containerd/containerd.sock # Path to containerd socket
-  # Cedana does not support io-uring based checkpoint restores
-  # Set ioUring to false to disable linux kernel's io-uring option
-  disableIoUring: true
   # Optional configuration to increase /dev/shm size on nodes
   # This is useful for workloads that require large shared memory
   shmConfig:
@@ -170,14 +168,15 @@ spoke:
   # Empty: the UID of the kube-system namespace.
   clusterId: ""
   # The cluster's checkpoint storage, e.g. s3://bucket/dir. Empty: each node keeps checkpoints in
-  # its own directory.
+  # config.checkpointDir.
   storage: ""
   # Who may call the API. kubernetes: callers present a Kubernetes token and RBAC on cedana.ai
   # decides what they may do. none: no checks.
   auth: kubernetes
   # Enrollment with Cedana Cloud, which serves the nodes Cedana's images and binaries: the token is
   # also the imageRegistry login, so with the default imageRegistry the install needs it. Once
-  # installed, checkpoint and restore do not need Cedana Cloud to be reachable.
+  # installed, checkpoint and restore do not need Cedana Cloud to be reachable, unless checkpoints
+  # are in cedana:// storage.
   enrollment:
     # The enrollment token from the Cedana UI, or the name of a Secret holding it under the key
     # enrollment-token. Leave both empty only with imageRegistry "" and your own imagePullSecrets.
@@ -195,7 +194,8 @@ spoke:
     # Empty: Cedana Cloud's own URL, and the gateway it names for the organization.
     cloudUrl: ""
     gateway: ""
-  # The spoke's state, Token Factory's history and the nodes' logs and traces included. Disabled, it
+  # The spoke's state, Token Factory's history, the nodes' logs and traces and the binaries kept for
+  # the nodes included. Disabled, it
   # lives in an emptyDir and is lost with the pod. Token Factory's captured calls take about 2 KB per
   # thousand prompt tokens.
   persistence:
@@ -248,7 +248,8 @@ ui:
 
 # Token Factory: the spoke serves the cluster's models through Switchyard, an OpenAI-compatible
 # gateway, waking and parking them by demand from checkpoints. Models run on the NVIDIA Dynamo
-# platform (dynamo.enabled installs it). See values-token-factory.yaml.
+# platform (dynamo.enabled installs it). See values-token-factory.yaml. The organization's agreement
+# must include Token Factory: without, the spoke starts no model.
 tokenFactory:
   enabled: false
   # Calls served under a contract with spec.capture are kept in full in the spoke's data volume.
@@ -290,8 +291,8 @@ tokenFactory:
   # A NetworkPolicy per model admits only Switchyard to its frontend, so callers can't skip the
   # gateway's checks. Needs a CNI that enforces NetworkPolicy.
   isolateModels: true
-  # URL governance events are posted to as CloudEvents (decisions, contract, consumer and key
-  # changes). Empty: they are only logged.
+  # URL governance events are posted to as CloudEvents (the planner's decisions, changes to models,
+  # contracts, rollouts, consumers and keys, and who read captured calls). Empty: they are only logged.
   auditSink: ""
   # USD per GPU-hour, for show-back.
   gpuHourPrice: ""

@@ -30,18 +30,21 @@ helm install cedana oci://registry-1.docker.io/cedana/cedana-helm --create-names
 --set config.pluginsGpuVersion=none
 ```
 
-`$ENROLLMENT_TOKEN` comes from the Cedana UI (Clusters, "Create enrollment token"). It enrolls the
+`$ENROLLMENT_TOKEN` comes from the Cedana UI (Settings, "Create enrollment token"). It enrolls the
 cluster with Cedana Cloud, which is where the nodes get Cedana's images and binaries from, and
 lets your organization reach the cluster from your hosted Cedana URL; add
 `--set spoke.enrollment.remoteControl=false` to keep it reachable only from inside the cluster.
 Checkpoint, restore, policies and the cluster's own UI and API work without Cedana Cloud being
-reachable.
+reachable, unless checkpoints are in Cedana's own storage (`cedana://`): nodes write and read that
+directly in Cedana's bucket, over HTTPS, with a link for each file that Cedana Cloud signs. A new
+node also needs it, to pull Cedana's images.
 
 ### Token Factory
 
 Token Factory serves the cluster's models through Switchyard, an OpenAI-compatible gateway, and
 wakes and parks them by demand from checkpoints. The spoke runs it with `values-token-factory.yaml`,
-which also installs the NVIDIA Dynamo platform the models run on. A model wakes on any GPU node, so
+which also installs the NVIDIA Dynamo platform the models run on. Your organization's agreement must
+include it: without, the spoke starts no model. A model wakes on any GPU node, so
 set `spoke.storage` to storage every node reaches.
 
 ```bash
@@ -88,8 +91,9 @@ kubectl label nodes <node-name> cedana.ai/enabled=true
 
 - Set the selector at install time (or in a values override):
 ```bash
-helm install cedana ./cedana-helm \
-  --set daemonHelper.nodeSelector."cedana\.ai/enabled"=true
+helm install cedana ./cedana-helm -n cedana-system --create-namespace \
+  --set spoke.enrollment.token=$ENROLLMENT_TOKEN \
+  --set-string daemonHelper.nodeSelector."cedana\.ai/enabled"=true
 ```
 
 #### EKS Pod Identity for S3 checkpoints
@@ -123,19 +127,20 @@ Each cluster runs one spoke. The helper on every node holds a gRPC stream open t
 and installs the node's plugins from the registry the spoke serves: a new or upgraded helper waits up
 to five minutes for the spoke to answer before it sets the node up, then goes on with the plugins the
 node has. The spoke serves the cluster's API over HTTPS (8090) and gRPC (8091), with a certificate of its own CA (the `cedana-spoke-ca` ConfigMap), on the `cedana-spoke` Service.
-Its state is one file on a PersistentVolumeClaim (`spoke.persistence`, 4Gi); set
-`spoke.persistence.enabled=false` to keep it in an emptyDir instead. The nodes' logs and traces
+Its state (its database and keys, and the binaries it keeps for the nodes) is on a
+PersistentVolumeClaim (`spoke.persistence`, 4Gi); set `spoke.persistence.enabled=false` to keep it in
+an emptyDir, lost with the pod, instead. The nodes' logs and traces
 never leave the cluster: the spoke keeps them on the same volume for 30 days, within
 `spoke.telemetry.maxSize` (2Gi), the oldest hours deleted first. `spoke.storage` is the
-cluster's checkpoint storage (e.g. `s3://bucket/dir`); empty, each node keeps checkpoints in its
-own directory.
+cluster's checkpoint storage (e.g. `s3://bucket/dir`); empty, each node keeps checkpoints in
+`config.checkpointDir` (`/tmp` by default, on that node alone).
 
 Callers present a Kubernetes token, and RBAC on the API group `cedana.ai` decides what they may
 do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRoles:
 
 - `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies, usage, logs and releases, and Token Factory's models, contracts, consumers, providers, rollouts and trainers. Part of the built-in `view` role.
 - `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, manage policies, manage Token Factory's models, contracts, consumers, rollouts and trainers, and chat with models. Part of `edit`.
-- `cedana-admin`: everything, including checkpoint files, picking the nodes' release and Token Factory's providers. Part of `admin`, and bound to the group `cedana:admins`.
+- `cedana-admin`: everything, including picking the nodes' release and Token Factory's providers, consumers' keys and captured calls. Part of `admin`, and bound to the group `cedana:admins`.
 - `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
 
 The chart also binds `cedana-viewer` to the group `cedana:support`: Cedana's staff, with a
@@ -200,14 +205,19 @@ To uninstall completely, simply run:
 helm uninstall cedana -n cedana-system
 ```
 
-The uninstaller removes Cedana from the nodes and everything the chart and the spoke created, but
-not the namespace; if you made it with `--create-namespace`, delete it with
+The uninstaller removes Cedana from the nodes and what the chart and the spoke created, the spoke's
+volume and so the cluster's history included. Checkpoints stay in their storage. So do your own
+resources and their definitions, `policies.cedana.ai` and, with Token Factory, `models.cedana.ai`,
+`contracts.cedana.ai`, `consumers.cedana.ai`, `providers.cedana.ai`, `rollouts.cedana.ai` and
+`trainers.cedana.ai`: `kubectl delete crd <name>` removes one with every resource of it. The namespace
+stays too; if you made it with `--create-namespace`, delete it with
 `kubectl delete namespace cedana-system`.
 
 An enrolled cluster also removes itself from Cedana Cloud first (a pre-delete hook runs
 `spoke deregister`): Cedana lists it as removed, with its usage kept, and installing it again with
 the same enrollment token enrolls it again. The hook gives up on Cedana Cloud after 10 seconds and
 still succeeds; only a hook pod that cannot start within a minute (its image cannot be pulled)
-fails the uninstall, and `helm uninstall --no-hooks` then skips it, leaving the cluster to be
-removed from Settings in the Cedana UI. A cluster that is gone without being uninstalled is removed
+fails the uninstall. `helm uninstall --no-hooks` then skips it, and the uninstaller too, which is
+also a hook: Cedana stays on the nodes, and the cluster has to be removed from Settings in the Cedana
+UI. A cluster that is gone without being uninstalled is removed
 there too; installed again, it needs a new enrollment token.

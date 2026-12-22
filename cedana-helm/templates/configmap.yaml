@@ -45,7 +45,6 @@ data:
   aws-endpoint: "{{ .Values.config.awsEndpoint }}"
 
   containerd-address: "{{ .Values.hostConfig.containerdAddress }}"
-  disable-io-uring: "{{ .Values.hostConfig.disableIoUring }}"
   shm-config-enabled: "{{ .Values.hostConfig.shmConfig.enabled }}"
   shm-config-size: "{{ .Values.hostConfig.shmConfig.size }}"
   shm-config-min-size: "{{ .Values.hostConfig.shmConfig.minSize }}"

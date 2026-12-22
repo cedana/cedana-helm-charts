@@ -94,6 +94,8 @@ spec:
                 for ns in $(kubectl get namespaces -o jsonpath='{.items[*].metadata.name}'); do
                   kubectl -n "$ns" delete configmap {{ printf "%s-ca" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
                 done;
+                # The release an admin picked for the nodes, which the spoke keeps
+                kubectl -n "$POD_NAMESPACE" delete configmap {{ printf "%s-release" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
                 {{- if .Values.tokenFactory.enabled }}
                 kubectl -n "$POD_NAMESPACE" delete secret tokenfactory-keys --ignore-not-found;
                 {{- end }}

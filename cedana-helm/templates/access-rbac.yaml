@@ -66,7 +66,7 @@ metadata:
     rbac.authorization.k8s.io/aggregate-to-admin: "true"
     {{- include "cedana-helm.labels" . | nindent 4 }}
 rules:
-# Everything, including checkpoints/files and picking the release the nodes run (update releases).
+# Everything, including picking the release the nodes run (update releases).
 - apiGroups: ["cedana.ai"]
   resources: ["*"]
   verbs: ["*"]

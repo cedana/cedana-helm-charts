@@ -56,9 +56,6 @@
   {{- if hasKey $.Values.hostConfig "containerdAddress" -}}
     {{- $_ := set $config "hostConfig-containerdAddress" (get $.Values.hostConfig "containerdAddress") -}}
   {{- end -}}
-  {{- if hasKey $.Values.hostConfig "disableIoUring" -}}
-    {{- $_ := set $config "hostConfig-disableIoUring" (get $.Values.hostConfig "disableIoUring") -}}
-  {{- end -}}
   {{- if hasKey $.Values.hostConfig "shmConfig" -}}
     {{- if hasKey $.Values.hostConfig.shmConfig "enabled" -}}
       {{- $_ := set $config "hostConfig-shmConfig-enabled" (get $.Values.hostConfig.shmConfig "enabled") -}}

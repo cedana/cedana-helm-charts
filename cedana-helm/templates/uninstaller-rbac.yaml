@@ -37,6 +37,11 @@ rules:
     resources: ["rolebindings"]
     resourceNames: [{{ printf "%s-uninstaller-rb" (include "cedana-helm.fullname" .) | quote }}]
     verbs: ["get", "patch"]
+  # The release an admin picked for the nodes, which the spoke keeps.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ printf "%s-release" (include "cedana-helm.spokeName" .) | quote }}]
+    verbs: ["delete"]
   {{- if .Values.tokenFactory.enabled }}
   # Token Factory's API keys, which the spoke creates.
   - apiGroups: [""]
