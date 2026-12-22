@@ -16,7 +16,7 @@ data:
     {{- range $name, $p := .Values.tokenFactory.switchyard.providers }}
     {{- $env := printf "PROVIDER_KEY_%s" ($name | upper | replace "-" "_") }}
     {{- if hasKey $envs $env }}
-    {{- fail (printf "switchyard.providers %s and %s both map to env %s; rename one" (get $envs $env) $name $env) }}
+    {{- fail (printf "tokenFactory.switchyard.providers %s and %s both map to env %s; rename one" (get $envs $env) $name $env) }}
     {{- end }}
     {{- $_ := set $envs $env $name }}
 
@@ -45,6 +45,9 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "4000"
         prometheus.io/path: /metrics
+        {{- with .Values.tokenFactory.switchyard.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         app: switchyard
         {{- include "cedana-helm.labels" . | nindent 8 }}
@@ -52,7 +55,8 @@ spec:
       # 30 s for in-flight requests to finish, then up to 10 s to send their usage to the spoke.
       terminationGracePeriodSeconds: 45
       {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
-      {{- if gt (int .Values.tokenFactory.switchyard.replicaCount) 1 }}
+      {{- include "cedana-helm.scheduling" .Values.tokenFactory.switchyard | nindent 6 }}
+      {{- if and (not .Values.tokenFactory.switchyard.affinity) (gt (int .Values.tokenFactory.switchyard.replicaCount) 1) }}
       # Replicas on different nodes, so losing one node never takes the gateway down.
       affinity:
         podAntiAffinity:
@@ -66,7 +70,7 @@ spec:
       containers:
         - name: switchyard
           image: {{ include "cedana-helm.image" (list . .Values.tokenFactory.switchyard.image) }}
-          imagePullPolicy: {{ .Values.tokenFactory.switchyard.image.imagePullPolicy }}
+          imagePullPolicy: {{ .Values.tokenFactory.switchyard.image.pullPolicy }}
           args: ["--config", "/etc/switchyard/config.toml"]
           ports:
             - name: http

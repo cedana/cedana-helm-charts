@@ -12,8 +12,8 @@ spec:
   updateStrategy:
     type: RollingUpdate
     rollingUpdate:
-      maxSurge: {{ .Values.daemonHelper.updateStrategy.maxSurge }}
-      maxUnavailable: {{ .Values.daemonHelper.updateStrategy.maxUnavailable }}
+      maxSurge: {{ .Values.helper.updateStrategy.maxSurge }}
+      maxUnavailable: {{ .Values.helper.updateStrategy.maxUnavailable }}
   selector:
     matchLabels:
       app.kubernetes.io/component: health-check
@@ -24,30 +24,19 @@ spec:
         app.kubernetes.io/component: health-check
         {{- include "cedana-helm.selectorLabels" . | nindent 8 }}
       annotations:
-        checksum/config: {{ include "cedana-helm.helper.config.checksum" . | sha256sum }}
+        checksum/config: {{ include "cedana-helm.helperChecksum" . }}
     spec:
       {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
-      serviceAccountName: {{ include "cedana-helm.daemonHelperServiceAccountName" . }}
+      serviceAccountName: {{ .Values.helper.serviceAccount.name }}
       hostPID: true
       hostIPC: true
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
-      {{- with .Values.daemonHelper.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.daemonHelper.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.daemonHelper.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "cedana-helm.scheduling" .Values.helper | nindent 6 }}
       containers:
         - name: health-check
-          image: {{ include "cedana-helm.image" (list $ .Values.daemonHelper.image) }}
-          imagePullPolicy: {{ .Values.daemonHelper.image.imagePullPolicy }}
+          image: {{ include "cedana-helm.image" (list $ .Values.helper.image) }}
+          imagePullPolicy: {{ .Values.helper.image.pullPolicy }}
           securityContext:
             privileged: true
             allowPrivilegeEscalation: true
@@ -82,166 +71,154 @@ spec:
             - name: CEDANA_ADDRESS
               valueFrom: 
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: address
             - name: CEDANA_PROTOCOL
               valueFrom: 
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: protocol
             - name: CEDANA_CHECKPOINT_DIR
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: checkpoint-dir
             - name: CEDANA_CHECKPOINT_STREAMS
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: checkpoint-streams
             - name: CEDANA_CHECKPOINT_STREAM_MEMORY_LIMIT
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: checkpoint-stream-memory-limit
             - name: CEDANA_CHECKPOINT_COMPRESSION
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: checkpoint-compression
             - name: CEDANA_CHECKPOINT_ASYNC
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: checkpoint-async
             - name: CEDANA_GPU_POOL_SIZE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-pool-size
             - name: CEDANA_GPU_SHM_SIZE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-shm-size
             - name: CEDANA_GPU_RESTORE_NIC
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-restore-nic
-                  optional: true
             - name: CEDANA_GPU_DEDUP_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-dedup-enabled
-                  # optional so a pre-existing ConfigMap (created before these keys
-                  # existed) doesn't break pod startup; absent => daemon default (false)
-                  optional: true
             - name: CEDANA_GPU_TEMPLATES_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-templates-enabled
-                  optional: true
             - name: CEDANA_GPU_DELTA_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-delta-enabled
-                  optional: true
             - name: CEDANA_GPU_VERIFY
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-verify
-                  optional: true
             - name: CEDANA_GPU_PROFILING_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-profiling-enabled
-                  optional: true
             - name: CEDANA_GPU_COMPUTE_SANITIZER
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-compute-sanitizer
-                  optional: true
             - name: CEDANA_GPU_DIRECT_IO
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-direct-io
-                  optional: true
             - name: CEDANA_GPU_DIRECT_IO_BTRFS_NOCOW
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-direct-io-btrfs-nocow
-                  optional: true
             - name: CEDANA_GPU_MEM_RING_BUF_SIZE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: gpu-mem-ring-buf-size
-                  optional: true
             - name: CEDANA_PLUGINS_BUILDS
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: plugins-builds
             - name: CEDANA_PLUGINS_CRIU_VERSION
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: plugins-criu-version
             - name: CEDANA_PLUGINS_OCI_RUNTIME_VERSION
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: plugins-oci-runtime-version
             - name: CEDANA_PLUGINS_GPU_VERSION
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: plugins-gpu-version
             - name: CEDANA_PLUGINS_STREAMER_VERSION
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: plugins-streamer-version
             - name: CEDANA_PROFILING_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: profiling
             - name: CEDANA_METRICS_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: metrics
             - name: CEDANA_LOG_LEVEL
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: log-level
             - name: CEDANA_LOG_LEVEL_NO_SERVER
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: log-level
             - name: CEDANA_CRIU_MANAGE_CGROUPS
               value: "cg_none"
             - name: CEDANA_CLIENT_WAIT_FOR_READY
               value: "true"
             - name: CEDANA_AWS_CREDENTIALS_MODE
-              value: {{ include "cedana-helm.awsCredentialsMode" . | quote }}
-            {{- if eq (include "cedana-helm.awsCredentialsMode" .) "static" }}
+              value: {{ .Values.aws.credentialsMode }}
+            {{- if eq .Values.aws.credentialsMode "static" }}
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: aws-access-key-id
             - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
@@ -252,32 +229,32 @@ spec:
             - name: CONTAINERD_ADDRESS
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: containerd-address
             - name: AWS_REGION
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: aws-region
             - name: AWS_ENDPOINT
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: aws-endpoint
             - name: SHM_CONFIG_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: shm-config-enabled
             - name: SHM_CONFIG_SIZE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: shm-config-size
             - name: SHM_CONFIG_MIN_SIZE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ template "cedana-helm.configMapName" . }}
+                  name: cedana-config
                   key: shm-config-min-size
       {{- with include "cedana-helm.daemonSocketDir" . }}
       volumes:

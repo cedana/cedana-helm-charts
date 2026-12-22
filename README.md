@@ -10,30 +10,27 @@ daemon (the helper, on every node).
 
 ### Installation
 
-Currently you can install the chart using this repo or you can use the oci repository.
-
 ```bash
-# clone the repo
-git clone https://github.com/cedana/cedana-helm-charts --depth 1
-
-# install from local chart files
-helm install cedana ./cedana-helm-charts/cedana-helm --create-namespace -n cedana-system \
---set spoke.enrollment.token=$ENROLLMENT_TOKEN
-
-# alternatively, you can use the OCI repo
-helm install cedana oci://registry-1.docker.io/cedana/cedana-helm --create-namespace -n cedana-system \
---set spoke.enrollment.token=$ENROLLMENT_TOKEN
-
-# To install cedana on CPU only nodes
-helm install cedana oci://registry-1.docker.io/cedana/cedana-helm --create-namespace -n cedana-system \
---set spoke.enrollment.token=$ENROLLMENT_TOKEN \
---set config.pluginsGpuVersion=none
+helm install cedana oci://registry-1.docker.io/cedana/cedana-helm -n cedana-system --create-namespace \
+  --set enrollment.token=$ENROLLMENT_TOKEN
 ```
 
-`$ENROLLMENT_TOKEN` comes from the Cedana UI (Settings, "Create enrollment token"). It enrolls the
-cluster with Cedana Cloud, which is where the nodes get Cedana's images and binaries from, and
-lets your organization reach the cluster from your hosted Cedana URL; add
-`--set spoke.enrollment.remoteControl=false` to keep it reachable only from inside the cluster.
+`$ENROLLMENT_TOKEN` is the only value it needs, and comes from the Cedana UI (Settings, "Create
+enrollment token"). The install's notes say how to open the cluster's own UI and what to check. To
+install from this repo instead, clone it and give `./cedana-helm-charts/cedana-helm` as the chart.
+
+What most installs add:
+
+| | |
+|---|---|
+| `--set cluster.name=production` | the cluster's name in the UI |
+| `--set checkpoint.dir=s3://bucket/dir` | storage every node reaches (`cedana://`, `s3://`, `csx://` or a shared filesystem's path), so a checkpoint restores on any node; by default each node keeps its own in `/tmp` |
+| `--set plugins.gpu=none` | no GPU plugin, on a cluster without GPUs |
+| `-f cedana-helm/values-k3s.yaml` | on K3s |
+
+The token enrolls the cluster with Cedana Cloud, which is where the nodes get Cedana's images and
+binaries from, and lets your organization reach the cluster from your hosted Cedana URL; add
+`--set enrollment.remoteControl=false` to keep it reachable only from inside the cluster.
 Checkpoint, restore, policies and the cluster's own UI and API work without Cedana Cloud being
 reachable, unless checkpoints are in Cedana's own storage (`cedana://`): nodes write and read that
 directly in Cedana's bucket, over HTTPS, with a link for each file that Cedana Cloud signs. A new
@@ -51,15 +48,14 @@ hosted URL and `cedana://` storage don't.
    # airgapped.yaml
    imageRegistry: ""
    imagePullSecrets: [{name: my-registry}]  # a pull secret in cedana-system
-   daemonHelper: {image: {repository: registry.example.com/cedana/cedana-helper}}
+   helper: {image: {repository: registry.example.com/cedana/cedana-helper}}
    spoke: {image: {repository: registry.example.com/cedana/cedana-propagator}}
    ui: {image: {repository: registry.example.com/cedana/cedana-ui}}
-   uninstaller: {image: registry.example.com/alpine/k8s:1.34.0}
-   config:
-     checkpointDir: s3://bucket/checkpoints  # or any storage of your own
-     # The plugins image with the GPU plugin in it. Without GPUs, use cedana-plugins and set
-     # pluginsGpuVersion: none, or the nodes try to download the GPU plugin and their setup fails.
-     pluginsImage: {repository: registry.example.com/cedana/cedana-plugins-gpu}
+   uninstaller: {image: {repository: registry.example.com/alpine/k8s}}
+   # The plugins image with the GPU plugin in it. Without GPUs, use cedana-plugins and set
+   # plugins.gpu to none, or the nodes try to download the GPU plugin and their setup fails.
+   plugins: {image: {repository: registry.example.com/cedana/cedana-plugins-gpu}}
+   checkpoint: {dir: s3://bucket/checkpoints}  # or any storage of your own
    ```
 
 2. On a machine with internet access, log in with an enrollment token (Cedana UI, Settings). One not
@@ -92,12 +88,12 @@ Token Factory serves the cluster's models through Switchyard, an OpenAI-compatib
 wakes and parks them by demand from checkpoints. The spoke runs it with `values-token-factory.yaml`,
 which also installs the NVIDIA Dynamo platform the models run on. Your organization's agreement must
 include it: without, the spoke starts no model. A model wakes on any GPU node, so
-set `spoke.storage` to storage every node reaches.
+set `checkpoint.dir` to storage every node reaches.
 
 ```bash
 helm install cedana ./cedana-helm -n cedana-system --create-namespace \
-  -f cedana-helm/values-token-factory.yaml --set spoke.storage=s3://bucket/dir \
-  --set spoke.enrollment.token=$ENROLLMENT_TOKEN
+  -f cedana-helm/values-token-factory.yaml --set checkpoint.dir=s3://bucket/dir \
+  --set enrollment.token=$ENROLLMENT_TOKEN
 ```
 
 On k3s (started after the NVIDIA container toolkit is installed, with `--default-runtime nvidia`)
@@ -112,18 +108,67 @@ with the runner's requirements installed). `tokenFactory.huggingface.tokenSecret
 `tokenFactory.huggingface.tokenSecret.key`, default `token`) names an existing Secret whose hub token
 the spoke uses for gated repos.
 
-### Configuration Options
+### Values
+
+[`values.yaml`](cedana-helm/values.yaml) documents every value; `helm show values` prints it. By section:
+
+| Section | What it sets |
+|---|---|
+| `imageRegistry`, `imagePullSecrets` | where Cedana's images are pulled from |
+| `enrollment` | the enrollment token, and what the organization's people and Cedana's staff may do here |
+| `cluster` | the cluster's `name` and `id` |
+| `checkpoint` | where checkpoints are kept (`dir`), streaming, compression, and what happens when a restore fails |
+| `gpu` | checkpoint and restore of GPU workloads |
+| `criu` | CRIU's options and its device plugins |
+| `daemon` | the cedana daemon's socket, logs, metrics and profiling |
+| `plugins` | a version for each of `criu`, `ociRuntime`, `gpu` and `streamer`, or one `image` with them |
+| `aws` | the login for S3 storage |
+| `host` | what is set up on each node: containerd, host packages, `/dev/shm` |
+| `helper`, `spoke`, `ui`, `csx`, `tokenFactory.switchyard` | the workloads. Each has `image` (`repository`, `tag`, `digest`, `pullPolicy`), `podAnnotations`, `resources`, `nodeSelector`, `tolerations` and `affinity`, and its own settings |
+| `tokenFactory` | Token Factory, off by default |
+| `uninstaller` | the image `helm uninstall` cleans up with |
+| `dynamo`, `nvidiaDevicePlugin` | subcharts, off by default, with their own charts' values |
+
+A value the chart doesn't have, or of the wrong type, fails the install with its path
+(`values.schema.json`). Sizes are Kubernetes quantities, such as `512Mi` or `8Gi`.
+
+#### Values from an earlier chart
+
+The sections above replace `config`, `hostConfig`, `daemonHelper` and `controllerManager`. Given an
+earlier chart's values, the chart fails and names where each one went; none is ignored.
+`helm get values cedana -n cedana-system` shows what an installed release was given: write those under
+their new names and upgrade with them, without `--reuse-values`.
+
+| Earlier | Now |
+|---|---|
+| `spoke.enrollment.*`, `config.authToken` | `enrollment.*` (`cloudUrl` is `cloudURL`); `authToken` needs a new token |
+| `spoke.clusterName`, `spoke.clusterId`, `config.clusterId` | `cluster.name`, `cluster.id` |
+| `config.checkpointDir`, `spoke.storage` | `checkpoint.dir` |
+| `config.checkpoint*`, `config.fallbackColdStart` | `checkpoint.*` |
+| `config.gpu*` | `gpu.*` (`gpuDedupEnabled` is `gpu.dedup`; `gpuDirectIO*` are under `gpu.directIO`) |
+| `config.criu*` | `criu.*` |
+| `config.pluginsCriuVersion`, `pluginsOciRuntimeVersion`, `pluginsGpuVersion`, `pluginsStreamerVersion` | `plugins.criu`, `.ociRuntime`, `.gpu`, `.streamer` |
+| `config.pluginsBuilds`, `config.pluginsImage` | `plugins.builds`, `plugins.image` |
+| `config.pluginsCriuNvidiaDev`, `config.pluginsCriuInfiniband` | `criu.plugins.nvidiaDev`, `criu.plugins.infiniband` |
+| `config.aws*`, `config.preExistingSecret` | `aws.*`, `aws.existingSecret` |
+| `config.address`, `protocol`, `logLevel`, `metrics`, `profiling` | `daemon.*` |
+| `config.installDeps`, `hostConfig.*` | `host.*` (`shmConfig` is `shm`) |
+| `daemonHelper.*` | `helper.*` (`setupEnv` is `host.configureRuntime`) |
+| `*.image.imagePullPolicy` | `*.image.pullPolicy` |
+| `csx.nfsPath`, `memoryCache*`, `localDiskCache*`, `tmpDir*`, `directIO*` | `csx.nfs`, `csx.memoryCache`, `csx.diskCache`, `csx.tmpDir`, `csx.directIO` |
+
+[`moved-values.yaml`](cedana-helm/moved-values.yaml) is the whole list.
 
 #### CRIU Device Plugins
 
 The CRIU `nvidia-dev` and `infiniband` plugins are installed on every node by default.
 They let CRIU checkpoint processes holding open `/dev/nvidia*` (e.g. NVML users) or
 `/dev/infiniband/*` fds, and are inert on nodes without those devices. They follow
-`config.pluginsCriuVersion`. To opt out (the plugin is removed from the node):
+`plugins.criu`. To opt out (the plugin is removed from the node):
 
 ```bash
---set config.pluginsCriuNvidiaDev=false
---set config.pluginsCriuInfiniband=false
+--set criu.plugins.nvidiaDev=false
+--set criu.plugins.infiniband=false
 ```
 
 #### Restricting Cedana to Specific Nodes
@@ -139,8 +184,8 @@ kubectl label nodes <node-name> cedana.ai/enabled=true
 - Set the selector at install time (or in a values override):
 ```bash
 helm install cedana ./cedana-helm -n cedana-system --create-namespace \
-  --set spoke.enrollment.token=$ENROLLMENT_TOKEN \
-  --set-string daemonHelper.nodeSelector."cedana\.ai/enabled"=true
+  --set enrollment.token=$ENROLLMENT_TOKEN \
+  --set-string helper.nodeSelector."cedana\.ai/enabled"=true
 ```
 
 #### EKS Pod Identity for S3 checkpoints
@@ -153,20 +198,14 @@ The helper and health-check DaemonSets use a dedicated `cedana-helper` ServiceAc
 4. Install or upgrade with:
 
 ```yaml
-config:
-  checkpointDir: s3://my-checkpoint-bucket/cedana
-  awsCredentialsMode: eksPodIdentity
-  awsRegion: us-east-1
-
-daemonHelper:
-  serviceAccount:
-    create: true
-    name: cedana-helper
-    automount: false
-    annotations: {}
+checkpoint:
+  dir: s3://my-checkpoint-bucket/cedana
+aws:
+  credentialsMode: eksPodIdentity
+  region: us-east-1
 ```
 
-To use an externally managed ServiceAccount, set `daemonHelper.serviceAccount.create: false` and provide its non-empty `name`. Use `config.awsCredentialsMode: ambient` for IRSA, node roles, or other AWS default-chain credential sources. Static mode remains the default and continues to read `config.awsAccessKeyId` and `config.awsSecretAccessKey`.
+To use an externally managed ServiceAccount, set `helper.serviceAccount.create: false` and its `name`. Use `aws.credentialsMode: ambient` for IRSA, node roles, or other AWS default-chain credential sources. Static mode is the default and reads `aws.accessKeyId` and `aws.secretAccessKey` (or `aws.existingSecret`).
 
 #### Spoke
 
@@ -178,33 +217,57 @@ Its state (its database and keys, and the binaries it keeps for the nodes) is on
 PersistentVolumeClaim (`spoke.persistence`, 4Gi); set `spoke.persistence.enabled=false` to keep it in
 an emptyDir, lost with the pod, instead. The nodes' logs and traces
 never leave the cluster: the spoke keeps them on the same volume for 30 days, within
-`spoke.telemetry.maxSize` (2Gi), the oldest hours deleted first. `spoke.storage` is the
-cluster's checkpoint storage (e.g. `s3://bucket/dir`); empty, each node keeps checkpoints in
-`config.checkpointDir` (`/tmp` by default, on that node alone).
+`spoke.telemetry.maxSize` (2Gi), the oldest hours deleted first.
 
 Callers present a Kubernetes token, and RBAC on the API group `cedana.ai` decides what they may
 do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRoles:
 
 - `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies, usage, logs and releases, and Token Factory's models, contracts, consumers, providers, rollouts and trainers. Part of the built-in `view` role.
 - `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, manage policies, manage Token Factory's models, contracts, consumers, rollouts and trainers, and chat with models. Part of `edit`.
-- `cedana-admin`: everything, including picking the nodes' release and Token Factory's providers, consumers' keys and captured calls. Part of `admin`, and bound to the group `cedana:admins`.
+- `cedana-admin`: everything, including picking the nodes' release and Token Factory's providers, consumers' keys and captured calls. Part of `admin`.
 - `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
+
+People who reach the cluster from your hosted Cedana URL act in it as the user `cedana:<email>` in the
+group `cedana:admins`. `enrollment.hostedRole` is the role the chart gives that group, in every
+namespace: `admin` (the default), `editor`, `viewer` or `none`. Change it with `helm upgrade`. With
+`none`, bind the group, or single people, yourself:
+
+```bash
+# everyone in the organization may look
+kubectl create clusterrolebinding hosted-viewers --clusterrole=cedana-viewer --group=cedana:admins
+# one person may also checkpoint and restore, in one namespace
+kubectl -n research create rolebinding ada --clusterrole=cedana-editor --user=cedana:ada@example.com
+```
+
+RBAC only adds: a binding of your own takes nothing away from what `hostedRole` gives everyone. To
+check what someone may do, ask the API server as the spoke does. `kubectl auth can-i` answers wrongly,
+as most of these resources are only names, not objects in the cluster:
+
+```bash
+kubectl create -o jsonpath='{.status.allowed}{"\n"}' -f - <<EOF
+apiVersion: authorization.k8s.io/v1
+kind: SubjectAccessReview
+spec:
+  user: cedana:ada@example.com
+  groups: ["cedana:admins"]
+  resourceAttributes: {group: cedana.ai, resource: checkpoints, verb: create, namespace: research}
+EOF
+```
 
 The chart also binds `cedana-viewer` to the group `cedana:support`: Cedana's staff, with a
 short-lived support token Cedana Cloud issues for your organization, can read (never change) the
-cluster through its gateway while `spoke.enrollment.remoteControl` is on (the default). Set
-`spoke.enrollment.support=false` to leave the binding out.
+cluster through its gateway while `enrollment.remoteControl` is on (the default). Set
+`enrollment.support=false` to leave the binding out.
 
 #### Releases and upgrades
 
-The cluster runs one Cedana release: the helper image's (`daemonHelper.image.tag`), with each plugin
-at the version under `config` (`pluginsCriuVersion`, `pluginsGpuVersion`, ...), any of which you can
-override. An admin (`cedana-admin`) can move the nodes to another release from the UI's Settings
+The cluster runs one Cedana release: the helper image's (`helper.image.tag`), with each plugin
+at the version under `plugins` (`plugins.criu`, `plugins.gpu`, ...), any of which you can override. An admin (`cedana-admin`) can move the nodes to another release from the UI's Settings
 page, or follow the `stable` channel there to take each new release as it is published. The spoke
 keeps the pick in the ConfigMap `cedana-spoke-release` and gives each node the release's `cedana`
 and plugins, from Cedana Cloud's registry through the spoke, only once no Cedana workload runs on
 it, so a running workload never has its plugins replaced under it. A picked release brings its own
-plugin versions; a plugin the chart turns off (`pluginsGpuVersion: none`, no streams) stays off.
+plugin versions; a plugin the chart turns off (`plugins.gpu: none`, no `checkpoint.streams`) stays off.
 
 The spoke, helper, UI and Switchyard images change only with `helm upgrade`. An upgrade to a chart
 that names another release makes the nodes run that release again, over an earlier pick.
@@ -214,16 +277,9 @@ that names another release makes the nodes run that release again, over an earli
 For workloads that require large shared memory, you can optionally increase the `/dev/shm` size on all nodes:
 
 ```bash
-# Enable SHM configuration with default 10G size
-helm install cedana ./cedana-helm-charts/cedana-helm --create-namespace -n cedana-system \
---set spoke.enrollment.token=$ENROLLMENT_TOKEN \
---set hostConfig.shmConfig.enabled=true
-
-# Customize SHM size (e.g., 20G)
-helm install cedana ./cedana-helm-charts/cedana-helm --create-namespace -n cedana-system \
---set spoke.enrollment.token=$ENROLLMENT_TOKEN \
---set hostConfig.shmConfig.enabled=true \
---set hostConfig.shmConfig.size="20G"
+# /dev/shm at 10Gi, or at another size
+helm install cedana oci://registry-1.docker.io/cedana/cedana-helm -n cedana-system --create-namespace \
+  --set enrollment.token=$ENROLLMENT_TOKEN --set host.shm.enabled=true --set host.shm.size=20Gi
 ```
 
 ### Usage

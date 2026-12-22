@@ -71,25 +71,31 @@ rules:
   resources: ["*"]
   verbs: ["*"]
 ---
+{{- with .Values.enrollment.hostedRole }}
+{{- if ne . "none" }}
+# The organization's people, through the gateway. A binding's role can't change, so its name has the
+# role: another hostedRole is another binding.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: cedana-admin
+  name: cedana-hosted-{{ . }}
   labels:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/created-by: cedana-helm
     app.kubernetes.io/part-of: cedana-helm
-    {{- include "cedana-helm.labels" . | nindent 4 }}
+    {{- include "cedana-helm.labels" $ | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: cedana-admin
+  name: cedana-{{ . }}
 subjects:
 - kind: Group
   apiGroup: rbac.authorization.k8s.io
   name: cedana:admins
 ---
-{{- if .Values.spoke.enrollment.support }}
+{{- end }}
+{{- end }}
+{{- if .Values.enrollment.support }}
 # Cedana's staff, through the gateway with a support token: read only.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -140,5 +146,5 @@ roleRef:
   name: cedana-node
 subjects:
 - kind: ServiceAccount
-  name: {{ include "cedana-helm.daemonHelperServiceAccountName" . }}
+  name: {{ .Values.helper.serviceAccount.name }}
   namespace: {{ .Release.Namespace }}

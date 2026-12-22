@@ -1,0 +1,111 @@
+# Where the values of earlier charts went. templates/validate.yaml fails the render on any it finds,
+# so that none is silently ignored; the README's "Values from an earlier chart" is this list.
+
+# From the charts before this layout.
+config.address: daemon.address
+config.protocol: daemon.protocol
+config.logLevel: daemon.logLevel
+config.metrics: daemon.metrics
+config.profiling: daemon.profiling
+config.checkpointDir: checkpoint.dir
+config.checkpointStreams: checkpoint.streams
+config.checkpointStreamMemoryLimit: checkpoint.streamMemoryLimit, with a unit (4096 is 4Gi)
+config.checkpointCompression: checkpoint.compression
+config.checkpointAsync: checkpoint.async
+config.fallbackColdStart: checkpoint.fallbackColdStart
+config.gpuPoolSize: gpu.poolSize
+config.gpuKeepWarm: gpu.keepWarm
+config.gpuShmSize: gpu.shmSize, with a unit (8589934592 is 8Gi)
+config.gpuRestoreNic: gpu.restoreNIC
+config.gpuDedupEnabled: gpu.dedup
+config.gpuTemplatesEnabled: gpu.templates
+config.gpuDeltaEnabled: gpu.delta
+config.gpuVerify: gpu.verify
+config.gpuProfilingEnabled: gpu.profiling
+config.gpuComputeSanitizer: gpu.computeSanitizer
+config.gpuDirectIO: gpu.directIO.enabled
+config.gpuDirectIOBtrfsNocow: gpu.directIO.btrfsNocow
+config.gpuMemRingBufSize: gpu.directIO.bufferCount
+config.criuLogLevel: criu.logLevel
+config.criuZeroElide: criu.zeroElide
+config.criuShmemDumpThreads: criu.shmemDumpThreads
+config.pluginsBuilds: plugins.builds
+config.pluginsCriuVersion: plugins.criu
+config.pluginsCriuNvidiaDev: criu.plugins.nvidiaDev
+config.pluginsCriuInfiniband: criu.plugins.infiniband
+config.pluginsOciRuntimeVersion: plugins.ociRuntime
+config.pluginsGpuVersion: plugins.gpu
+config.pluginsStreamerVersion: plugins.streamer
+config.pluginsImage: plugins.image
+config.awsCredentialsMode: aws.credentialsMode
+config.awsAccessKeyId: aws.accessKeyId
+config.awsSecretAccessKey: aws.secretAccessKey
+config.awsRegion: aws.region
+config.awsEndpoint: aws.endpoint
+config.preExistingSecret: aws.existingSecret
+config.preExistingConfigMap: removed; set the values themselves
+config.installDeps: host.installDeps
+hostConfig.containerdAddress: host.containerdAddress
+hostConfig.shmConfig.enabled: host.shm.enabled
+hostConfig.shmConfig.size: host.shm.size, as a quantity (10G is 10Gi)
+hostConfig.shmConfig.minSize: host.shm.minSize, as a quantity (10G is 10Gi)
+daemonHelper.image: helper.image (imagePullPolicy is pullPolicy)
+daemonHelper.serviceAccount: helper.serviceAccount (without automount)
+daemonHelper.updateStrategy: helper.updateStrategy
+daemonHelper.startupTimeoutSeconds: helper.startupTimeoutSeconds
+daemonHelper.setupEnv: host.configureRuntime (false for anything but production)
+daemonHelper.nodeSelector: helper.nodeSelector
+daemonHelper.tolerations: helper.tolerations
+daemonHelper.affinity: helper.affinity
+spoke.enrollment.token: enrollment.token
+spoke.enrollment.existingSecret: enrollment.existingSecret
+spoke.enrollment.remoteControl: enrollment.remoteControl
+spoke.enrollment.support: enrollment.support
+spoke.enrollment.cloudUrl: enrollment.cloudURL
+spoke.enrollment.gateway: enrollment.gateway
+spoke.clusterName: cluster.name
+spoke.clusterId: cluster.id
+spoke.storage: checkpoint.dir
+helper.image.imagePullPolicy: helper.image.pullPolicy
+spoke.image.imagePullPolicy: spoke.image.pullPolicy
+ui.image.imagePullPolicy: ui.image.pullPolicy
+uninstaller.image: uninstaller.image.repository and .tag
+tokenFactory.switchyard.image.imagePullPolicy: tokenFactory.switchyard.image.pullPolicy
+tokenFactory.dcgmExporter.image.imagePullPolicy: tokenFactory.dcgmExporter.image.pullPolicy
+csx.image.imagePullPolicy: csx.image.pullPolicy
+csx.sockAddr: csx.address
+csx.enableMetrics: csx.metrics
+csx.nfsPath: csx.nfs.path
+csx.nfsPollInterval: csx.nfs.pollIntervalSeconds
+csx.memoryCachePercent: csx.memoryCache.percent
+csx.memoryCachePath: csx.memoryCache.path
+csx.localDiskCacheLimit: csx.diskCache.limit, with a unit (1000 is 1000Gi)
+csx.localDiskCachePath: csx.diskCache.path
+csx.tmpDir: csx.tmpDir.path
+csx.tmpDirType: csx.tmpDir.type
+csx.tmpDirObjectLimit: csx.tmpDir.objectLimit
+csx.directIO: csx.directIO.enabled
+csx.directIOBufSize: csx.directIO.bufferSize, with a unit (64 is 64Mi)
+csx.directIOBufCount: csx.directIO.bufferCount
+csx.enableHugePages: csx.hugePages
+csx.readTimeout: csx.readTimeoutSeconds
+csx.writeTimeout: csx.writeTimeoutSeconds
+csx.initializationTimeout: csx.initializationTimeoutSeconds, in seconds (10000 is 10)
+
+# From the charts that installed the controller.
+config.url: enrollment.cloudURL, only if Cedana gave you one
+config.authToken: enrollment.token, a new token from the Cedana UI
+config.clusterId: cluster.id
+config.sqsQueueUrl: removed
+config.pluginsContainerdRuntimeVersion: plugins.ociRuntime, which replaces the containerd shim
+hostConfig.disableIoUring: removed
+serviceAccount: removed with the controller, which the spoke replaces
+controllerManager: removed with the controller, which the spoke replaces
+dynamoWatcher: removed with the controller, which the spoke replaces
+tokenFactory.namespace: removed; Token Factory runs in the spoke
+kubernetesClusterDomain: removed with the controller, which the spoke replaces
+metricsService: removed with the controller, which the spoke replaces
+clusterMetrics: removed, with its agents
+prometheus: removed, with its agents
+vector: removed, with its agents
+dcgm-exporter: tokenFactory.dcgmExporter

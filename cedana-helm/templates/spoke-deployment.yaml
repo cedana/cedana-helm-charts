@@ -57,7 +57,7 @@ spec:
       containers:
       - name: spoke
         image: {{ include "cedana-helm.image" (list . .Values.spoke.image) }}
-        imagePullPolicy: {{ .Values.spoke.image.imagePullPolicy }}
+        imagePullPolicy: {{ .Values.spoke.image.pullPolicy }}
         command:
         - spoke
         args:
@@ -69,26 +69,24 @@ spec:
         - --auth={{ .Values.spoke.auth }}
         - --telemetry-max-size={{ .Values.spoke.telemetry.maxSize }}
         # The release this install names: the helper's cedana. An admin may pick another for the nodes.
-        - --installed-release={{ .Values.daemonHelper.image.tag }}
+        - --installed-release={{ .Values.helper.image.tag }}
         # What it sets for each plugin: those apart from that release show in Settings, since a
         # picked release replaces them.
-        - --install-components={{ with .Values.config }}criu={{ .pluginsCriuVersion }},gpu={{ .pluginsGpuVersion }},streamer={{ .pluginsStreamerVersion }},oci-runtime={{ .pluginsOciRuntimeVersion }},plugins-image={{ .pluginsImage.tag }}{{ end }}
-        {{- with .Values.spoke.clusterId }}
+        - --install-components={{ with .Values.plugins }}criu={{ .criu }},gpu={{ .gpu }},streamer={{ .streamer }},oci-runtime={{ .ociRuntime }},plugins-image={{ .image.tag }}{{ end }}
+        {{- with .Values.cluster.id }}
         - --cluster-id={{ . }}
         {{- end }}
-        {{- with .Values.spoke.clusterName }}
+        {{- with .Values.cluster.name }}
         - --cluster-name={{ . }}
         {{- end }}
-        {{- with .Values.spoke.storage }}
-        - --storage={{ . }}
-        {{- end }}
-        {{- if or .Values.spoke.enrollment.token .Values.spoke.enrollment.existingSecret }}
+        - --storage={{ .Values.checkpoint.dir }}
+        {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
         - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
-        - --remote-control={{ .Values.spoke.enrollment.remoteControl }}
-        {{- with .Values.spoke.enrollment.cloudUrl }}
+        - --remote-control={{ .Values.enrollment.remoteControl }}
+        {{- with .Values.enrollment.cloudURL }}
         - --cloud={{ . }}
         {{- end }}
-        {{- with .Values.spoke.enrollment.gateway }}
+        {{- with .Values.enrollment.gateway }}
         - --gateway={{ . }}
         {{- end }}
         {{- end }}
@@ -178,16 +176,16 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /var/lib/cedana-spoke
-        {{- if or .Values.spoke.enrollment.token .Values.spoke.enrollment.existingSecret }}
+        {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
         - name: enrollment
           mountPath: /var/run/secrets/cedana-enrollment
           readOnly: true
         {{- end }}
       volumes:
-      {{- if or .Values.spoke.enrollment.token .Values.spoke.enrollment.existingSecret }}
+      {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
       - name: enrollment
         secret:
-          secretName: {{ .Values.spoke.enrollment.existingSecret | default (printf "%s-enrollment" (include "cedana-helm.spokeName" .)) }}
+          secretName: {{ .Values.enrollment.existingSecret | default (printf "%s-enrollment" (include "cedana-helm.spokeName" .)) }}
       {{- end }}
       - name: data
         {{- if .Values.spoke.persistence.enabled }}
@@ -196,15 +194,4 @@ spec:
         {{- else }}
         emptyDir: {}
         {{- end }}
-      {{- with .Values.spoke.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.spoke.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.spoke.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "cedana-helm.scheduling" .Values.spoke | nindent 6 }}

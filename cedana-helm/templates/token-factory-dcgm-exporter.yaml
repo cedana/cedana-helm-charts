@@ -32,8 +32,8 @@ spec:
       {{- end }}
       containers:
         - name: dcgm-exporter
-          image: {{ if .image.digest }}{{ .image.repository }}@{{ .image.digest }}{{ else }}{{ .image.repository }}:{{ .image.tag }}{{ end }}
-          imagePullPolicy: {{ .image.imagePullPolicy }}
+          image: {{ include "cedana-helm.image" (list $ .image) }}
+          imagePullPolicy: {{ .image.pullPolicy }}
           env:
             # Every GPU on the node, without requesting any from the device plugin.
             - {name: NVIDIA_VISIBLE_DEVICES, value: all}

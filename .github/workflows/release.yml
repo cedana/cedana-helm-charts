@@ -60,7 +60,7 @@ jobs:
           VALUES=cedana-helm/values.yaml
           fail=0
 
-          # An empty tag is an optional image left off (e.g. config.pluginsImage); the chart won't pull it.
+          # An empty tag is an optional image left off (e.g. plugins.image); the chart won't pull it.
           images=$(yq -r '.. | select(tag == "!!map" and has("repository") and has("tag")) | select(.repository | test("^cedana/")) | select(.tag != "" and .tag != null) | .repository + ":" + .tag' "$VALUES")
           images="$images cedana/cedana-propagator:v$(yq -r .appVersion cedana-helm/Chart.yaml)"
           for image in $images; do
@@ -79,14 +79,14 @@ jobs:
           done
 
           # The chart installs plugins from this channel
-          BUILD=$(yq -r '.config.pluginsBuilds // "release"' "$VALUES")
+          BUILD=$(yq -r '.plugins.builds // "release"' "$VALUES")
           [ "$BUILD" != release ] || BUILD=""
-          CEDANA=$(yq -r .daemonHelper.image.tag "$VALUES")
+          CEDANA=$(yq -r .helper.image.tag "$VALUES")
           plugins="libcedana-k8s.so=$CEDANA libcedana-runc.so=$CEDANA libcedana-containerd.so=$CEDANA
-            criu=$(yq -r .config.pluginsCriuVersion "$VALUES")
-            libcedana-gpu.so=$(yq -r .config.pluginsGpuVersion "$VALUES")
-            cedana-image-streamer=$(yq -r .config.pluginsStreamerVersion "$VALUES")
-            cedana-oci-runtime=$(yq -r .config.pluginsOciRuntimeVersion "$VALUES")"
+            criu=$(yq -r .plugins.criu "$VALUES")
+            libcedana-gpu.so=$(yq -r .plugins.gpu "$VALUES")
+            cedana-image-streamer=$(yq -r .plugins.streamer "$VALUES")
+            cedana-oci-runtime=$(yq -r .plugins.ociRuntime "$VALUES")"
           for plugin in $plugins; do
             file=${plugin%%=*}
             version=${plugin#*=}

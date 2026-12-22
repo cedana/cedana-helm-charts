@@ -1,0 +1,23 @@
+{{- /*
+Fails on values from an earlier chart, naming where each went: see moved-values.yaml. Helm renders
+templates in reverse order of their names, so this comes before any other's failure.
+*/ -}}
+{{- $moved := list -}}
+{{- range $old, $new := .Files.Get "moved-values.yaml" | fromYaml -}}
+  {{- $at := $.Values -}}
+  {{- $given := true -}}
+  {{- range splitList "." $old -}}
+    {{- if and (kindIs "map" $at) (hasKey $at .) -}}
+      {{- $at = get $at . -}}
+    {{- else -}}
+      {{- $given = false -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* Some became the section of their new name, as csx.tmpDir did: a map is the new one. */ -}}
+  {{- if and $given (not (and (kindIs "map" $at) (hasPrefix (printf "%s." $old) $new))) -}}
+    {{- $moved = append $moved (printf "  %s -> %s" $old $new) -}}
+  {{- end -}}
+{{- end -}}
+{{- if $moved -}}
+{{- fail (printf "\n\nthese values are an earlier chart's, and are now:\n%s\n\n\"helm get values %s -n %s\" shows what an installed release was given. Upgrade it with those under their new names, without --reuse-values." (join "\n" $moved) .Release.Name .Release.Namespace) -}}
+{{- end -}}

@@ -1,4 +1,4 @@
-{{- if or .Values.spoke.enrollment.token .Values.spoke.enrollment.existingSecret }}
+{{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
 # On helm uninstall, the spoke removes the cluster from Cedana Cloud, which then lists it as
 # removed, its usage kept. Best effort: the command gives up after 10 seconds and always succeeds,
 # and the pod prefers the spoke's node, where its image already is.
@@ -34,15 +34,15 @@ spec:
       containers:
       - name: deregister
         image: {{ include "cedana-helm.image" (list . .Values.spoke.image) }}
-        imagePullPolicy: {{ .Values.spoke.image.imagePullPolicy }}
+        imagePullPolicy: {{ .Values.spoke.image.pullPolicy }}
         command:
         - spoke
         - deregister
         - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
-        {{- with .Values.spoke.enrollment.cloudUrl }}
+        {{- with .Values.enrollment.cloudURL }}
         - --cloud={{ . }}
         {{- end }}
-        {{- with .Values.spoke.clusterId }}
+        {{- with .Values.cluster.id }}
         - --cluster-id={{ . }}
         {{- end }}
         securityContext:
@@ -58,7 +58,7 @@ spec:
       volumes:
       - name: enrollment
         secret:
-          secretName: {{ .Values.spoke.enrollment.existingSecret | default (printf "%s-enrollment" (include "cedana-helm.spokeName" .)) }}
+          secretName: {{ .Values.enrollment.existingSecret | default (printf "%s-enrollment" (include "cedana-helm.spokeName" .)) }}
       affinity:
         podAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

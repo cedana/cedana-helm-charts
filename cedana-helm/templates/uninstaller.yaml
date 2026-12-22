@@ -25,10 +25,15 @@ spec:
       serviceAccountName: {{ include "cedana-helm.fullname" . }}-uninstaller-sa
       hostPID: true
       hostIPC: true
+      # Everywhere the helper may have been
+      {{- with .Values.helper.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       initContainers:
         - name: uninstaller
-          image: {{ include "cedana-helm.image" (list $ .Values.daemonHelper.image) }}
-          imagePullPolicy: {{ .Values.daemonHelper.image.imagePullPolicy }}
+          image: {{ include "cedana-helm.image" (list $ .Values.helper.image) }}
+          imagePullPolicy: {{ .Values.helper.image.pullPolicy }}
           securityContext:
             privileged: true
             allowPrivilegeEscalation: true
@@ -38,10 +43,10 @@ spec:
               readOnly: false
           command: ["/bin/sh", "-c"]
           args: ["cedana k8s destroy"]
-        {{- if eq .Values.config.checkpointDir "csx://" }}
+        {{- if eq .Values.checkpoint.dir "csx://" }}
         - name: csx-uninstaller
           image: {{ include "cedana-helm.image" (list $ .Values.csx.image) }}
-          imagePullPolicy: {{ .Values.csx.image.imagePullPolicy }}
+          imagePullPolicy: {{ .Values.csx.image.pullPolicy }}
           securityContext:
             privileged: true
             allowPrivilegeEscalation: true
@@ -61,7 +66,8 @@ spec:
             path: /
       containers:
         - name: cleanup
-          image: {{ .Values.uninstaller.image }}
+          image: {{ include "cedana-helm.image" (list $ .Values.uninstaller.image) }}
+          imagePullPolicy: {{ .Values.uninstaller.image.pullPolicy }}
           command: ["/bin/sh", "-c"]
           args:
             - |

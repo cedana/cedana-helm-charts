@@ -1,0 +1,456 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "moved": {
+      "description": "A value of an earlier chart. templates/validate.yaml fails the render on it, saying where it went (moved-values.yaml)."
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": {"type": "string"},
+        "tag": {"type": "string"},
+        "digest": {"type": "string", "pattern": "^(sha256:[0-9a-f]{64})?$"},
+        "pullPolicy": {"type": "string", "enum": ["Always", "IfNotPresent", "Never"]},
+        "imagePullPolicy": {"$ref": "#/definitions/moved"}
+      }
+    },
+    "size": {"type": "string", "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"},
+    "strings": {"type": "object", "additionalProperties": {"type": "string"}},
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"requests": {"type": "object"}, "limits": {"type": "object"}, "claims": {"type": "array"}}
+    },
+    "tolerations": {"type": "array", "items": {"type": "object"}},
+    "intOrPercent": {"type": ["integer", "string"], "minimum": 0, "pattern": "^[0-9]+%$"},
+    "logLevel": {"type": "string", "enum": ["trace", "debug", "info", "warn", "error"]}
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": {"type": "object"},
+    "nameOverride": {"type": "string"},
+    "fullnameOverride": {"type": "string"},
+    "imageRegistry": {"type": "string"},
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"name": {"type": "string"}},
+        "required": ["name"]
+      }
+    },
+    "enrollment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token": {"type": "string"},
+        "existingSecret": {"type": "string"},
+        "remoteControl": {"type": "boolean"},
+        "hostedRole": {"type": "string", "enum": ["admin", "editor", "viewer", "none"]},
+        "support": {"type": "boolean"},
+        "cloudURL": {"type": "string"},
+        "gateway": {"type": "string"}
+      }
+    },
+    "cluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "id": {"type": "string"}}
+    },
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dir": {"type": "string", "pattern": "^(/|cedana://|s3://.|csx://$)"},
+        "streams": {"anyOf": [{"const": 0}, {"type": "integer", "minimum": 2}]},
+        "streamMemoryLimit": {"$ref": "#/definitions/size"},
+        "compression": {"type": "string", "enum": ["none", "tar", "lz4", "gzip", "zlib"]},
+        "async": {"type": "boolean"},
+        "fallbackColdStart": {"type": "boolean"}
+      }
+    },
+    "gpu": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "poolSize": {"type": "integer", "minimum": 0},
+        "keepWarm": {"type": "boolean"},
+        "shmSize": {"$ref": "#/definitions/size"},
+        "restoreNIC": {"type": "string", "enum": ["auto", "mapping", "off"]},
+        "dedup": {"type": "boolean"},
+        "templates": {"type": "boolean"},
+        "delta": {"type": "boolean"},
+        "verify": {"type": "string", "enum": ["off", "warn", "strict"]},
+        "profiling": {"type": "boolean"},
+        "computeSanitizer": {"type": "boolean"},
+        "directIO": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "btrfsNocow": {"type": "boolean"},
+            "bufferCount": {"type": "integer", "minimum": 2}
+          }
+        }
+      }
+    },
+    "criu": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logLevel": {"type": "integer", "minimum": 0, "maximum": 4},
+        "zeroElide": {"type": "boolean"},
+        "shmemDumpThreads": {"type": "integer", "minimum": 1},
+        "plugins": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"nvidiaDev": {"type": "boolean"}, "infiniband": {"type": "boolean"}}
+        }
+      }
+    },
+    "daemon": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {"type": "string"},
+        "protocol": {"type": "string", "enum": ["unix", "tcp", "vsock"]},
+        "logLevel": {"$ref": "#/definitions/logLevel"},
+        "profiling": {"type": "boolean"},
+        "metrics": {"type": "boolean"}
+      }
+    },
+    "plugins": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "builds": {"type": "string", "enum": ["release", "alpha"]},
+        "criu": {"type": "string"},
+        "ociRuntime": {"type": "string"},
+        "gpu": {"type": "string"},
+        "streamer": {"type": "string"},
+        "image": {"$ref": "#/definitions/image"}
+      }
+    },
+    "aws": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "credentialsMode": {"type": "string", "enum": ["static", "eksPodIdentity", "ambient"]},
+        "accessKeyId": {"type": "string"},
+        "secretAccessKey": {"type": "string"},
+        "existingSecret": {"type": "string"},
+        "region": {"type": "string"},
+        "endpoint": {"type": "string"}
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "containerdAddress": {"type": "string"},
+        "configureRuntime": {"type": "boolean"},
+        "installDeps": {"type": "boolean"},
+        "shm": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "size": {"$ref": "#/definitions/size"},
+            "minSize": {"$ref": "#/definitions/size"}
+          }
+        }
+      }
+    },
+    "helper": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {"$ref": "#/definitions/image"},
+        "podAnnotations": {"$ref": "#/definitions/strings"},
+        "resources": {"$ref": "#/definitions/resources"},
+        "nodeSelector": {"$ref": "#/definitions/strings"},
+        "tolerations": {"$ref": "#/definitions/tolerations"},
+        "affinity": {"type": "object"},
+        "serviceAccount": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "create": {"type": "boolean"},
+            "name": {"type": "string", "minLength": 1},
+            "annotations": {"$ref": "#/definitions/strings"}
+          }
+        },
+        "updateStrategy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxSurge": {"$ref": "#/definitions/intOrPercent"},
+            "maxUnavailable": {"$ref": "#/definitions/intOrPercent"}
+          }
+        },
+        "startupTimeoutSeconds": {"type": "integer", "minimum": 5}
+      }
+    },
+    "spoke": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {"$ref": "#/definitions/image"},
+        "podAnnotations": {"$ref": "#/definitions/strings"},
+        "resources": {"$ref": "#/definitions/resources"},
+        "nodeSelector": {"$ref": "#/definitions/strings"},
+        "tolerations": {"$ref": "#/definitions/tolerations"},
+        "affinity": {"type": "object"},
+        "auth": {"type": "string", "enum": ["kubernetes", "none"]},
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"enabled": {"type": "boolean"}, "size": {"type": "string"}, "storageClass": {"type": "string"}}
+        },
+        "telemetry": {"type": "object", "additionalProperties": false, "properties": {"maxSize": {"type": "string"}}},
+        "extraArgs": {"type": "array", "items": {"type": "string"}},
+        "enrollment": {"$ref": "#/definitions/moved"},
+        "clusterName": {"$ref": "#/definitions/moved"},
+        "clusterId": {"$ref": "#/definitions/moved"},
+        "storage": {"$ref": "#/definitions/moved"}
+      }
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {"$ref": "#/definitions/image"},
+        "podAnnotations": {"$ref": "#/definitions/strings"},
+        "resources": {"$ref": "#/definitions/resources"},
+        "nodeSelector": {"$ref": "#/definitions/strings"},
+        "tolerations": {"$ref": "#/definitions/tolerations"},
+        "affinity": {"type": "object"},
+        "enabled": {"type": "boolean"},
+        "ingress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "className": {"type": "string"},
+            "host": {"type": "string"},
+            "tlsSecret": {"type": "string"},
+            "annotations": {"$ref": "#/definitions/strings"}
+          }
+        }
+      }
+    },
+    "csx": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {"$ref": "#/definitions/image"},
+        "podAnnotations": {"$ref": "#/definitions/strings"},
+        "resources": {"$ref": "#/definitions/resources"},
+        "nodeSelector": {"$ref": "#/definitions/strings"},
+        "tolerations": {"$ref": "#/definitions/tolerations"},
+        "affinity": {"type": "object"},
+        "address": {"type": "string"},
+        "logLevel": {"$ref": "#/definitions/logLevel"},
+        "metrics": {"type": "boolean"},
+        "nfs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"path": {"type": "string"}, "pollIntervalSeconds": {"type": "integer", "minimum": 1}}
+        },
+        "memoryCache": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"percent": {"type": "integer", "minimum": 0, "maximum": 100}, "path": {"type": "string"}}
+        },
+        "diskCache": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"limit": {"type": "string", "pattern": "^[0-9]+(Gi|Ti)$"}, "path": {"type": "string"}}
+        },
+        "tmpDir": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {"type": "string"},
+            "type": {"type": "string", "enum": ["tmpfs", "disk"]},
+            "objectLimit": {"type": "integer", "minimum": 0}
+          }
+        },
+        "directIO": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "bufferSize": {"$ref": "#/definitions/size"},
+            "bufferCount": {"type": "integer", "minimum": 2}
+          }
+        },
+        "hugePages": {"type": "boolean"},
+        "maxIOGoroutines": {"type": "integer", "minimum": 1},
+        "eagerCache": {"type": "boolean"},
+        "readTimeoutSeconds": {"type": "integer", "minimum": 0},
+        "writeTimeoutSeconds": {"type": "integer", "minimum": 0},
+        "initializationTimeoutSeconds": {"type": "integer", "minimum": 0},
+        "updateStrategy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxSurge": {"$ref": "#/definitions/intOrPercent"},
+            "maxUnavailable": {"$ref": "#/definitions/intOrPercent"}
+          }
+        },
+        "sockAddr": {"$ref": "#/definitions/moved"},
+        "enableMetrics": {"$ref": "#/definitions/moved"},
+        "nfsPath": {"$ref": "#/definitions/moved"},
+        "nfsPollInterval": {"$ref": "#/definitions/moved"},
+        "memoryCachePercent": {"$ref": "#/definitions/moved"},
+        "memoryCachePath": {"$ref": "#/definitions/moved"},
+        "localDiskCacheLimit": {"$ref": "#/definitions/moved"},
+        "localDiskCachePath": {"$ref": "#/definitions/moved"},
+        "tmpDirType": {"$ref": "#/definitions/moved"},
+        "tmpDirObjectLimit": {"$ref": "#/definitions/moved"},
+        "directIOBufSize": {"$ref": "#/definitions/moved"},
+        "directIOBufCount": {"$ref": "#/definitions/moved"},
+        "enableHugePages": {"$ref": "#/definitions/moved"},
+        "readTimeout": {"$ref": "#/definitions/moved"},
+        "writeTimeout": {"$ref": "#/definitions/moved"},
+        "initializationTimeout": {"$ref": "#/definitions/moved"}
+      }
+    },
+    "tokenFactory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "capture": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"retentionDays": {"type": "integer", "minimum": 0}}
+        },
+        "models": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"sharedDir": {"type": "string"}, "trainerStableIdDir": {"type": "string"}}
+        },
+        "huggingface": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "endpoint": {"type": "string"},
+            "tokenSecret": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"name": {"type": "string"}, "key": {"type": "string"}}
+            }
+          }
+        },
+        "engines": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sglang": {"type": "object", "additionalProperties": false, "properties": {"image": {"type": "string"}}},
+            "vllm": {"type": "object", "additionalProperties": false, "properties": {"image": {"type": "string"}}}
+          }
+        },
+        "loopImage": {"type": "string"},
+        "isolateModels": {"type": "boolean"},
+        "auditSink": {"type": "string"},
+        "gpuHourPrice": {"type": ["string", "number"]},
+        "switchyard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {"$ref": "#/definitions/image"},
+            "podAnnotations": {"$ref": "#/definitions/strings"},
+            "resources": {"$ref": "#/definitions/resources"},
+            "nodeSelector": {"$ref": "#/definitions/strings"},
+            "tolerations": {"$ref": "#/definitions/tolerations"},
+            "affinity": {"type": "object"},
+            "publicURL": {"type": "string"},
+            "replicaCount": {"type": "integer", "minimum": 1},
+            "service": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {"type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"]},
+                "port": {"type": "integer", "minimum": 1},
+                "nodePort": {"type": "integer", "minimum": 0}
+              }
+            },
+            "providers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "format": {"type": "string", "enum": ["openai_chat", "openai_responses", "anthropic_messages"]},
+                  "baseURL": {"type": "string"},
+                  "secret": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {"name": {"type": "string"}, "key": {"type": "string"}},
+                    "required": ["name", "key"]
+                  }
+                },
+                "required": ["format", "baseURL"]
+              }
+            },
+            "otlpEndpoint": {"type": "string"}
+          }
+        },
+        "enginePrepull": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "images": {"type": "array", "items": {"type": "string"}},
+            "nodeSelector": {"$ref": "#/definitions/strings"},
+            "tolerations": {"$ref": "#/definitions/tolerations"}
+          }
+        },
+        "dcgmExporter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "image": {"$ref": "#/definitions/image"},
+            "resources": {"$ref": "#/definitions/resources"},
+            "nodeSelector": {"$ref": "#/definitions/strings"},
+            "tolerations": {"$ref": "#/definitions/tolerations"}
+          }
+        },
+        "namespace": {"$ref": "#/definitions/moved"}
+      }
+    },
+    "uninstaller": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "additionalProperties": false,
+          "properties": {
+            "repository": {"type": "string"},
+            "tag": {"type": "string"},
+            "digest": {"type": "string", "pattern": "^(sha256:[0-9a-f]{64})?$"},
+            "pullPolicy": {"type": "string", "enum": ["Always", "IfNotPresent", "Never"]},
+            "imagePullPolicy": {"$ref": "#/definitions/moved"}
+          }
+        }
+      }
+    },
+    "dynamo": {"type": "object"},
+    "nvidiaDevicePlugin": {"type": "object"},
+    "config": {"$ref": "#/definitions/moved"},
+    "hostConfig": {"$ref": "#/definitions/moved"},
+    "daemonHelper": {"$ref": "#/definitions/moved"},
+    "serviceAccount": {"$ref": "#/definitions/moved"},
+    "controllerManager": {"$ref": "#/definitions/moved"},
+    "dynamoWatcher": {"$ref": "#/definitions/moved"},
+    "kubernetesClusterDomain": {"$ref": "#/definitions/moved"},
+    "metricsService": {"$ref": "#/definitions/moved"},
+    "clusterMetrics": {"$ref": "#/definitions/moved"},
+    "prometheus": {"$ref": "#/definitions/moved"},
+    "vector": {"$ref": "#/definitions/moved"},
+    "dcgm-exporter": {"$ref": "#/definitions/moved"}
+  }
+}

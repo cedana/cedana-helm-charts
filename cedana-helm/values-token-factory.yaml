@@ -1,16 +1,16 @@
 # Token Factory: the spoke serves the cluster's models through Switchyard and keeps them as
 # checkpoints, with the Dynamo platform they run on.
 #   helm install cedana ./cedana-helm -n cedana-system --create-namespace \
-#     -f cedana-helm/values-token-factory.yaml --set spoke.storage=s3://bucket/dir \
-#     --set spoke.enrollment.token=$ENROLLMENT_TOKEN
+#     -f cedana-helm/values-token-factory.yaml --set checkpoint.dir=s3://bucket/dir \
+#     --set enrollment.token=$ENROLLMENT_TOKEN
 # A model wakes on any GPU node, so its checkpoints belong in storage every node reaches
-# (spoke.storage), not on one node's disk.
+# (checkpoint.dir), not on one node's disk.
 tokenFactory:
   enabled: true
 
 dynamo:
   enabled: true
 
-config:
+gpu:
   # A woken model's restore should not pay the CUDA driver's first-use cost.
-  gpuKeepWarm: true
+  keepWarm: true

@@ -57,13 +57,13 @@ jobs:
       - name: Extract versions from values.yaml
         id: extract_version
         run: |
-          value=$(yq '.daemonHelper.image.tag' ./cedana-helm/values.yaml)
+          value=$(yq '.helper.image.tag' ./cedana-helm/values.yaml)
           echo "cedana_version=${value}" >> "$GITHUB_OUTPUT"
-          value=$(yq '.config.pluginsCriuVersion' ./cedana-helm/values.yaml)
+          value=$(yq '.plugins.criu' ./cedana-helm/values.yaml)
           echo "criu_version=${value}" >> "$GITHUB_OUTPUT"
-          value=$(yq '.config.pluginsOciRuntimeVersion' ./cedana-helm/values.yaml)
+          value=$(yq '.plugins.ociRuntime' ./cedana-helm/values.yaml)
           echo "oci_runtime_version=${value}" >> "$GITHUB_OUTPUT"
-          value=$(yq '.config.pluginsGpuVersion' ./cedana-helm/values.yaml)
+          value=$(yq '.plugins.gpu' ./cedana-helm/values.yaml)
           echo "gpu_version=${value}" >> "$GITHUB_OUTPUT"
-          value=$(yq '.config.pluginsStreamerVersion' ./cedana-helm/values.yaml)
+          value=$(yq '.plugins.streamer' ./cedana-helm/values.yaml)
           echo "streamer_version=${value}" >> "$GITHUB_OUTPUT"

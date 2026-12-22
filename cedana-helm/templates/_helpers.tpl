@@ -5,33 +5,41 @@ Expand the name of the chart.
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
-{{/* Validate and return the helper AWS credentials mode. */}}
-{{- define "cedana-helm.awsCredentialsMode" -}}
-{{- $mode := default "static" .Values.config.awsCredentialsMode -}}
-{{- if not (has $mode (list "static" "eksPodIdentity" "ambient")) -}}
-{{- fail (printf "config.awsCredentialsMode must be one of static, eksPodIdentity, or ambient; got %q" $mode) -}}
-{{- end -}}
-{{- $mode -}}
-{{- end }}
-
 {{/* Return the host directory of the daemon's unix socket, shared with the helper pods (empty for other protocols). */}}
 {{- define "cedana-helm.daemonSocketDir" -}}
-{{- if eq (lower .Values.config.protocol) "unix" -}}
-{{- $dir := dir .Values.config.address -}}
-{{- if or (not (isAbs .Values.config.address)) (eq $dir "/") -}}
-{{- fail (printf "config.address must be an absolute socket path in a dedicated directory when config.protocol is unix; got %q" .Values.config.address) -}}
+{{- if eq .Values.daemon.protocol "unix" -}}
+{{- $dir := dir .Values.daemon.address -}}
+{{- if or (not (isAbs .Values.daemon.address)) (eq $dir "/") -}}
+{{- fail (printf "daemon.address must be an absolute socket path in a dedicated directory when daemon.protocol is unix; got %q" .Values.daemon.address) -}}
 {{- end -}}
 {{- $dir -}}
 {{- end -}}
 {{- end }}
 
-{{/* Create the name of the dedicated helper service account. */}}
-{{- define "cedana-helm.daemonHelperServiceAccountName" -}}
-{{- if .Values.daemonHelper.serviceAccount.create -}}
-{{- required "daemonHelper.serviceAccount.name must be set" .Values.daemonHelper.serviceAccount.name -}}
-{{- else -}}
-{{- required "daemonHelper.serviceAccount.name must be set when create is false" .Values.daemonHelper.serviceAccount.name -}}
-{{- end -}}
+{{/*
+A size such as 8Gi, in MiB. The schema allows no other unit than Mi, Gi and Ti.
+*/}}
+{{- define "cedana-helm.mebibytes" -}}
+{{- $unit := regexFind "[MGT]i$" . -}}
+{{- mul (trimSuffix $unit . | int64) (get (dict "Mi" 1 "Gi" 1024 "Ti" 1048576) $unit) -}}
+{{- end }}
+
+{{/*
+Where a workload's pods go, from its section's {nodeSelector, tolerations, affinity}.
+*/}}
+{{- define "cedana-helm.scheduling" -}}
+{{- with .nodeSelector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .affinity }}
+affinity:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -79,16 +87,9 @@ app.kubernetes.io/name: {{ include "cedana-helm.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
-{{/*
-Return secret name to be used based on provided values.
-*/}}
+{{/* Name of the Secret with the S3 secret access key. */}}
 {{- define "cedana-helm.secretName" -}}
-{{- default "cedana-secrets" .Values.config.preExistingSecret -}}
-{{- end -}}
-
-# Config map helper
-{{- define "cedana-helm.configMapName" -}}
-{{- default "cedana-config" .Values.config.preExistingConfigMap -}}
+{{- default "cedana-secrets" .Values.aws.existingSecret -}}
 {{- end -}}
 
 {{/* Create the name of the CSX ConfigMap. */}}
@@ -139,4 +140,14 @@ Image reference for a {repository, tag, digest} value, served through imageRegis
 imagePullSecrets:
 {{- toYaml . | nindent 2 }}
 {{- end }}
+{{- end }}
+
+{{/*
+Changes with what the helper reads once, at its start, so that a change restarts it. Not a checksum of
+the ConfigMap, whose labels change with every chart version.
+*/}}
+{{- define "cedana-helm.helperChecksum" -}}
+{{- with .Values -}}
+{{- list .daemon .checkpoint .gpu .criu .plugins .aws .host .helper.serviceAccount .csx.address | toJson | sha256sum -}}
+{{- end -}}
 {{- end }}

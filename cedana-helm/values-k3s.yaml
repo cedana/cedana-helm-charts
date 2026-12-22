@@ -1,7 +1,7 @@
-# k3s. k3s must start after the NVIDIA container toolkit is installed, with
-# --default-runtime nvidia. Add to cedana-helm's values; for Token Factory, also
+# K3s. It must start after the NVIDIA container toolkit is installed, with --default-runtime nvidia.
+# Add to cedana-helm's values; for Token Factory, also
 # --set tokenFactory.switchyard.service.type=NodePort --set tokenFactory.switchyard.service.nodePort=30400.
-hostConfig:
+host:
   containerdAddress: /run/k3s/containerd/containerd.sock
 
 nvidiaDevicePlugin:

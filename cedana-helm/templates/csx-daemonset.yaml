@@ -1,4 +1,4 @@
-{{- if eq .Values.config.checkpointDir "csx://" }}
+{{- if eq .Values.checkpoint.dir "csx://" }}
 ---
 apiVersion: apps/v1
 kind: DaemonSet
@@ -28,28 +28,20 @@ spec:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         checksum/csx-config: {{ include (print $.Template.BasePath "/csx-configmap.yaml") . | sha256sum }}
         checksum/secrets: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        {{- with .Values.csx.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
       hostPID: true
       hostIPC: true
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
-      {{- with .Values.csx.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.csx.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.csx.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "cedana-helm.scheduling" .Values.csx | nindent 6 }}
       containers:
         - name: csx
           image: {{ include "cedana-helm.image" (list $ .Values.csx.image) }}
-          imagePullPolicy: {{ .Values.csx.image.imagePullPolicy }}
+          imagePullPolicy: {{ .Values.csx.image.pullPolicy }}
           securityContext:
             privileged: true
             allowPrivilegeEscalation: true
@@ -59,6 +51,10 @@ spec:
               readOnly: false
           command: ["/bin/bash"]
           args: ["scripts/install-k8s.sh"]
+          {{- with .Values.csx.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           env:
             - name: CEDANA_CSX_LOG_LEVEL
               valueFrom:
