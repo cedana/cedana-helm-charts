@@ -98,5 +98,6 @@ spec:
                     type: integer
                     minimum: 0
                   maxAge:
+                    description: Checkpoints older than this are deleted, except a workload's newest ready one.
                     type: string
                     pattern: '^([0-9]+(\.[0-9]+)?(s|m|h))+$'
