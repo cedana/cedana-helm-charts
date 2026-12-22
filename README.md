@@ -66,8 +66,9 @@ hosted URL and `cedana://` storage don't.
    ```
 
 3. Copy each image this lists into your registry, from `registry.cedana.ai/cedana/<name>` at the same
-   tag (`alpine/k8s` is on Docker Hub). `cedana-plugins-gpu` needs your organization to be entitled to
-   GPUs.
+   tag (`alpine/k8s` is on Docker Hub). Your agreement with Cedana must include `kubernetes` for
+   `cedana-plugins`, `gpu` too for `cedana-plugins-gpu`, and `token-factory` for `cedana-switchyard`:
+   the registry refuses them otherwise, and says which is missing.
 
    ```bash
    helm template cedana ./cedana-helm -n cedana-system -f airgapped.yaml | grep 'image:' | sort -u
