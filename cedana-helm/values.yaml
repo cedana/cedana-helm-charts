@@ -143,7 +143,7 @@ daemon:
 # plugins are the versions of what the nodes run beside cedana itself, which is the helper image's.
 # With builds alpha a version is a branch; with release, a released version.
 plugins:
-  # builds is release or alpha, and says where the plugins come from.
+  # builds says where the plugins come from: release, alpha, or local for the ones the helper image has.
   builds: alpha
   criu: criu-dev     # last release v4.3-cedana.03
   ociRuntime: main   # last release v0.0.1
@@ -310,7 +310,6 @@ csx:
   # address is the socket CSX listens on.
   address: /run/csx.sock
   logLevel: info
-  metrics: false
   # nfs is where checkpoints are kept for good.
   nfs:
     # path is a directory on an NFS mount every node has. CSX needs it.

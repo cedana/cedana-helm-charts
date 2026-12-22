@@ -74,7 +74,6 @@ tokenFactory.switchyard.image.imagePullPolicy: tokenFactory.switchyard.image.pul
 tokenFactory.dcgmExporter.image.imagePullPolicy: tokenFactory.dcgmExporter.image.pullPolicy
 csx.image.imagePullPolicy: csx.image.pullPolicy
 csx.sockAddr: csx.address
-csx.enableMetrics: csx.metrics
 csx.nfsPath: csx.nfs.path
 csx.nfsPollInterval: csx.nfs.pollIntervalSeconds
 csx.memoryCachePercent: csx.memoryCache.percent
@@ -97,6 +96,7 @@ config.url: enrollment.cloudURL, only if Cedana gave you one
 config.authToken: enrollment.token, a new token from the Cedana UI
 config.clusterId: cluster.id
 config.sqsQueueUrl: removed
+csx.enableMetrics: removed; it turned on counters nothing in the cluster read
 config.pluginsContainerdRuntimeVersion: plugins.ociRuntime, which replaces the containerd shim
 hostConfig.disableIoUring: removed
 serviceAccount: removed with the controller, which the spoke replaces

@@ -18,7 +18,6 @@ data:
   csx-tmp-dir: "{{ .Values.csx.tmpDir.path }}"
   csx-tmp-dir-object-limit: "{{ .Values.csx.tmpDir.objectLimit }}"
   csx-tmp-dir-type: "{{ .Values.csx.tmpDir.type }}"
-  csx-enable-metrics: "{{ .Values.csx.metrics }}"
   csx-read-timeout: "{{ .Values.csx.readTimeoutSeconds }}"
   csx-write-timeout: "{{ .Values.csx.writeTimeoutSeconds }}"
   csx-initialization-timeout: "{{ mul .Values.csx.initializationTimeoutSeconds 1000 }}"

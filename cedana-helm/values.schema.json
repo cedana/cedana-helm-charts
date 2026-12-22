@@ -126,7 +126,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "builds": {"type": "string", "enum": ["release", "alpha"]},
+        "builds": {"type": "string", "enum": ["release", "alpha", "local"]},
         "criu": {"type": "string"},
         "ociRuntime": {"type": "string"},
         "gpu": {"type": "string"},
@@ -254,7 +254,6 @@
         "affinity": {"type": "object"},
         "address": {"type": "string"},
         "logLevel": {"$ref": "#/definitions/logLevel"},
-        "metrics": {"type": "boolean"},
         "nfs": {
           "type": "object",
           "additionalProperties": false,
