@@ -74,8 +74,9 @@ config:
   pluginsGpuVersion: main                   # last release v0.8.17
   pluginsStreamerVersion: main              # last release v0.1.6
   # The node plugins (criu, OCI runtime, streamer) as one image, pulled through imageRegistry and
-  # installed from the node. Set, it overrides the plugin versions above but the GPU plugin's, which
-  # is never in it (only organizations entitled to GPUs may have it); empty, each plugin is
+  # installed from the node. Set, it overrides the plugin versions above but the GPU plugin's,   # installed from the node. Set, it overrides the plugin versions above but the GPU plugin's, which
+  # is not in it (only organizations entitled to GPUs may have it) and is downloaded. An airgapped
+  # cluster with GPUs uses cedana-plugins-gpu, which has it (see the README). Empty, each plugin is
   # downloaded at its version from Cedana Cloud's registry, through the spoke.
   pluginsImage:
     repository: cedana/cedana-plugins-test
@@ -217,6 +218,11 @@ spoke:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# The job helm uninstall runs first, which cleans up what the chart does not own. A full reference,
+# not pulled through imageRegistry: it needs kubectl and a shell.
+uninstaller:
+  image: alpine/k8s:1.34.0
 
 # The Cedana UI, in the cluster beside the spoke. It needs nothing outside the cluster, so it keeps
 # working when Cedana Cloud can't be reached. Sign in with a Kubernetes token

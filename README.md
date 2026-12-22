@@ -39,6 +39,53 @@ reachable, unless checkpoints are in Cedana's own storage (`cedana://`): nodes w
 directly in Cedana's bucket, over HTTPS, with a link for each file that Cedana Cloud signs. A new
 node also needs it, to pull Cedana's images.
 
+### Airgapped clusters
+
+A cluster that can't reach Cedana Cloud runs without an enrollment token, from images copied into
+your own registry. Checkpoint, restore, policies and the local UI all work; your organization's
+hosted URL and `cedana://` storage don't.
+
+1. Write the values that name your copies:
+
+   ```yaml
+   # airgapped.yaml
+   imageRegistry: ""
+   imagePullSecrets: [{name: my-registry}]  # a pull secret in cedana-system
+   daemonHelper: {image: {repository: registry.example.com/cedana/cedana-helper}}
+   spoke: {image: {repository: registry.example.com/cedana/cedana-propagator}}
+   ui: {image: {repository: registry.example.com/cedana/cedana-ui}}
+   uninstaller: {image: registry.example.com/alpine/k8s:1.34.0}
+   config:
+     checkpointDir: s3://bucket/checkpoints  # or any storage of your own
+     # The plugins image with the GPU plugin in it. Without GPUs, use cedana-plugins and set
+     # pluginsGpuVersion: none, or the nodes try to download the GPU plugin and their setup fails.
+     pluginsImage: {repository: registry.example.com/cedana/cedana-plugins-gpu}
+   ```
+
+2. On a machine with internet access, log in with an enrollment token (Cedana UI, Settings). One not
+   used to enroll a cluster lasts 7 days; create another for the next upgrade.
+
+   ```bash
+   docker login registry.cedana.ai -u cedana --password-stdin <<<"$ENROLLMENT_TOKEN"
+   ```
+
+3. Copy each image this lists into your registry, from `registry.cedana.ai/cedana/<name>` at the same
+   tag (`alpine/k8s` is on Docker Hub). `cedana-plugins-gpu` needs your organization to be entitled to
+   GPUs.
+
+   ```bash
+   helm template cedana ./cedana-helm -n cedana-system -f airgapped.yaml | grep 'image:' | sort -u
+   ```
+
+4. Install with the same values:
+
+   ```bash
+   helm install cedana ./cedana-helm --create-namespace -n cedana-system -f airgapped.yaml
+   ```
+
+For billing, export the cluster's signed usage from the UI's Billing page and send it to
+contact@cedana.ai.
+
 ### Token Factory
 
 Token Factory serves the cluster's models through Switchyard, an OpenAI-compatible gateway, and
