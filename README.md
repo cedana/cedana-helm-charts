@@ -52,9 +52,10 @@ hosted URL and `cedana://` storage don't.
    spoke: {image: {repository: registry.example.com/cedana/cedana-propagator}}
    ui: {image: {repository: registry.example.com/cedana/cedana-ui}}
    uninstaller: {image: {repository: registry.example.com/alpine/k8s}}
-   # The plugins image with the GPU plugin in it. Without GPUs, use cedana-plugins and set
-   # plugins.gpu to none, or the nodes try to download the GPU plugin and their setup fails.
-   plugins: {image: {repository: registry.example.com/cedana/cedana-plugins-gpu}}
+   # The plugins image with the GPU plugin in it, at the chart's release. Without GPUs, use
+   # cedana-plugins and set plugins.gpu to none, or the nodes try to download the GPU plugin and
+   # their setup fails.
+   plugins: {image: {repository: registry.example.com/cedana/cedana-plugins-gpu, tag: v1.0.0}}
    checkpoint: {dir: s3://bucket/checkpoints}  # or any storage of your own
    ```
 
