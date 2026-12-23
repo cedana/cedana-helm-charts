@@ -68,8 +68,12 @@ spec:
         - --data-dir=/var/lib/cedana-spoke
         - --auth={{ .Values.spoke.auth }}
         - --telemetry-max-size={{ .Values.spoke.telemetry.maxSize }}
-        # The release this install is of: the helper's cedana.
-        - --installed-release={{ .Values.helper.image.tag }}
+        # The release this install is of: the helper's cedana. A digest says nothing of a branch's tag.
+        {{- with .Values.helper.image }}
+        {{- if or (not .digest) (hasPrefix "v" .tag) }}
+        - --installed-release={{ .tag }}
+        {{- end }}
+        {{- end }}
         {{- if .Values.upgrades.enabled }}
         - --upgrade-service-account={{ include "cedana-helm.upgraderName" . }}
         {{- end }}
