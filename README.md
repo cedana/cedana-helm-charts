@@ -60,7 +60,7 @@ hosted URL and `cedana://` storage don't.
    checkpoint: {dir: s3://bucket/checkpoints}  # or any storage of your own
    ```
 
-2. On a machine with internet access, log in with an enrollment token (Cedana UI, Settings). One not
+2. On a machine with internet access, log in with an enrollment token (Cedana UI, "Add a cluster or machine"). One not
    used to enroll a cluster lasts 7 days; create another for the next upgrade.
 
    ```bash
