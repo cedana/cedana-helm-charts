@@ -96,7 +96,7 @@ subjects:
 {{- end }}
 {{- end }}
 {{- if .Values.enrollment.support }}
-# Cedana's staff, through the gateway with a support token: read only.
+# Cedana Engineering, through the gateway with a support token: read only.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:

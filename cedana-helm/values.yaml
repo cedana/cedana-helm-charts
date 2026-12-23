@@ -32,7 +32,7 @@ enrollment:
   # admin, editor or viewer (the cedana-* ClusterRole bound to their group, cedana:admins), or none,
   # to bind the group or single people (the user cedana:<email>) yourself.
   hostedRole: admin
-  # support lets Cedana's staff read (never change) this cluster through the gateway to debug it, as
+  # support lets Cedana Engineering read (never change) this cluster through the gateway to debug it, as
   # the group cedana:support bound to cedana-viewer. They need a short-lived token Cedana Cloud gives
   # them for the organization.
   support: true

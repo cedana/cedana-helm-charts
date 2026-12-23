@@ -15,8 +15,8 @@ helm install cedana oci://registry-1.docker.io/cedana/cedana-helm -n cedana-syst
   --set enrollment.token=$ENROLLMENT_TOKEN
 ```
 
-`$ENROLLMENT_TOKEN` is the only value it needs, and comes from the Cedana UI (Settings, "Create
-enrollment token"). The install's notes say how to open the cluster's own UI and what to check. To
+`$ENROLLMENT_TOKEN` is the only value it needs, and comes from the Cedana UI ("Add a cluster
+or machine"). The install's notes say how to open the cluster's own UI and what to check. To
 install from this repo instead, clone it and give `./cedana-helm-charts/cedana-helm` as the chart.
 
 What most installs add:
@@ -117,7 +117,7 @@ the spoke uses for gated repos.
 | Section | What it sets |
 |---|---|
 | `imageRegistry`, `imagePullSecrets` | where Cedana's images are pulled from |
-| `enrollment` | the enrollment token, and what the organization's people and Cedana's staff may do here |
+| `enrollment` | the enrollment token, and what the organization's people and Cedana Engineering may do here |
 | `cluster` | the cluster's `name` and `id` |
 | `checkpoint` | where checkpoints are kept (`dir`), streaming, compression, and what happens when a restore fails |
 | `gpu` | checkpoint and restore of GPU workloads |
@@ -137,29 +137,10 @@ A value the chart doesn't have, or of the wrong type, fails the install with its
 #### Values from an earlier chart
 
 The sections above replace `config`, `hostConfig`, `daemonHelper` and `controllerManager`. Given an
-earlier chart's values, the chart fails and names where each one went; none is ignored.
-`helm get values cedana -n cedana-system` shows what an installed release was given: write those under
-their new names and upgrade with them, without `--reuse-values`.
-
-| Earlier | Now |
-|---|---|
-| `spoke.enrollment.*`, `config.authToken` | `enrollment.*` (`cloudUrl` is `cloudURL`); `authToken` needs a new token |
-| `spoke.clusterName`, `spoke.clusterId`, `config.clusterId` | `cluster.name`, `cluster.id` |
-| `config.checkpointDir`, `spoke.storage` | `checkpoint.dir` |
-| `config.checkpoint*`, `config.fallbackColdStart` | `checkpoint.*` |
-| `config.gpu*` | `gpu.*` (`gpuDedupEnabled` is `gpu.dedup`; `gpuDirectIO*` are under `gpu.directIO`) |
-| `config.criu*` | `criu.*` |
-| `config.pluginsCriuVersion`, `pluginsOciRuntimeVersion`, `pluginsGpuVersion`, `pluginsStreamerVersion` | `plugins.criu`, `.ociRuntime`, `.gpu`, `.streamer` |
-| `config.pluginsBuilds`, `config.pluginsImage` | `plugins.builds`, `plugins.image` |
-| `config.pluginsCriuNvidiaDev`, `config.pluginsCriuInfiniband` | `criu.plugins.nvidiaDev`, `criu.plugins.infiniband` |
-| `config.aws*`, `config.preExistingSecret` | `aws.*`, `aws.existingSecret` |
-| `config.address`, `protocol`, `logLevel`, `metrics`, `profiling` | `daemon.*` |
-| `config.installDeps`, `hostConfig.*` | `host.*` (`shmConfig` is `shm`) |
-| `daemonHelper.*` | `helper.*` (`setupEnv` is `host.configureRuntime`) |
-| `*.image.imagePullPolicy` | `*.image.pullPolicy` |
-| `csx.nfsPath`, `memoryCache*`, `localDiskCache*`, `tmpDir*`, `directIO*` | `csx.nfs`, `csx.memoryCache`, `csx.diskCache`, `csx.tmpDir`, `csx.directIO` |
-
-[`moved-values.yaml`](cedana-helm/moved-values.yaml) is the whole list.
+earlier chart's values, the chart fails and names where each one went; none is ignored
+([`moved-values.yaml`](cedana-helm/moved-values.yaml) lists them). `helm get values cedana -n
+cedana-system` shows what an installed release was given: write those under their new names and
+upgrade with them, without `--reuse-values`.
 
 #### CRIU Device Plugins
 
@@ -256,7 +237,7 @@ spec:
 EOF
 ```
 
-The chart also binds `cedana-viewer` to the group `cedana:support`: Cedana's staff, with a
+The chart also binds `cedana-viewer` to the group `cedana:support`: Cedana Engineering, with a
 short-lived support token Cedana Cloud issues for your organization, can read (never change) the
 cluster through its gateway while `enrollment.remoteControl` is on (the default). Set
 `enrollment.support=false` to leave the binding out.
