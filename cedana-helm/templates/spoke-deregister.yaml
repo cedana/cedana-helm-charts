@@ -1,7 +1,8 @@
 {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
 # On helm uninstall, the spoke removes the cluster from Cedana Cloud, which then lists it as
 # removed, its usage kept. Best effort: the command gives up after 10 seconds and always succeeds,
-# and the pod prefers the spoke's node, where its image already is.
+# and the pod prefers the spoke's node, where its image already is. It needs nothing of the
+# release's own: an uninstall that was interrupted has deleted some of it, and must run again.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -13,6 +14,7 @@ metadata:
     {{- include "cedana-helm.labels" . | nindent 4 }}
   annotations:
     helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-1" # after the uninstaller's account, before the uninstaller, which removes it
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded,hook-failed
 spec:
   backoffLimit: 0
@@ -24,9 +26,15 @@ spec:
         {{- include "cedana-helm.selectorLabels" . | nindent 8 }}
     spec:
       restartPolicy: Never
-      {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
-      # The spoke's own: it reads the cluster's id as the spoke does.
-      serviceAccountName: {{ include "cedana-helm.spokeName" . }}
+      {{- $pull := .Values.imagePullSecrets | default list }}
+      {{- if .Values.imageRegistry }}
+      {{- $pull = append $pull (dict "name" (printf "%s-uninstall" (include "cedana-helm.registrySecretName" .))) }}
+      {{- end }}
+      {{- with $pull }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "cedana-helm.fullname" . }}-uninstaller-sa
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -59,6 +67,7 @@ spec:
       - name: enrollment
         secret:
           secretName: {{ .Values.enrollment.existingSecret | default (printf "%s-enrollment" (include "cedana-helm.spokeName" .)) }}
+          optional: true
       affinity:
         podAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
