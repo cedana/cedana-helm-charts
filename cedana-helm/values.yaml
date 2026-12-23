@@ -196,8 +196,7 @@ host:
     # minSize is what /dev/shm must be smaller than to be changed.
     minSize: 10Gi
 
-# helper is the DaemonSet that sets up every node and runs the cedana daemon on it, and the
-# health-check DaemonSet beside it.
+# helper is the DaemonSet that sets up every node and runs the cedana daemon on it.
 helper:
   # image is the helper's. Its tag is the Cedana release this install names, which the nodes run until
   # an admin picks another in the UI (see the README's "Releases and upgrades").

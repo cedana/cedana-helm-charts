@@ -174,7 +174,7 @@ helm install cedana ./cedana-helm -n cedana-system --create-namespace \
 
 #### EKS Pod Identity for S3 checkpoints
 
-The helper and health-check DaemonSets use a dedicated `cedana-helper` ServiceAccount. The chart does not install the EKS Pod Identity Agent, create IAM roles or policies, or create Pod Identity associations.
+The helper DaemonSet uses a dedicated `cedana-helper` ServiceAccount. The chart does not install the EKS Pod Identity Agent, create IAM roles or policies, or create Pod Identity associations.
 
 1. Install the EKS Pod Identity Agent add-on on the cluster.
 2. Create an IAM role with a least-privilege policy for the checkpoint bucket. Typical permissions are `s3:ListBucket` on the bucket and `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload`, and multipart-list permissions on the checkpoint prefix.
