@@ -482,9 +482,10 @@ tokenFactory:
 # upgrades let an admin upgrade Cedana from the UI or the API: a job in the cluster runs helm upgrade,
 # with the values of this install.
 upgrades:
-  # enabled gives that job, which only the spoke starts, cluster-admin: the rights installing this chart
-  # takes. false leaves upgrades to you, and the UI shows the command. Under Argo CD or Flux, upgrades
-  # are made in Git whatever this is.
+  # enabled gives that job cluster-admin, the rights installing this chart takes, as a ServiceAccount
+  # only it uses. Anyone who can create pods in this namespace can use it too, so leave the namespace to
+  # cluster admins, as the helper there is privileged on every node anyway. false leaves upgrades to you,
+  # and the UI shows the command. Under Argo CD or Flux, upgrades are made in Git whatever this is.
   enabled: true
   # chart is where the new version comes from: change it for a mirror.
   chart: oci://registry-1.docker.io/cedana/cedana-helm

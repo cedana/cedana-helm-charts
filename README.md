@@ -264,7 +264,9 @@ All values stay but those that hold a part of Cedana at a version of its own: it
 get configmap cedana-spoke-upgrade -o yaml` shows how it goes, as the UI does.
 
 The job is cluster-admin, the rights installing this chart takes, as the ServiceAccount `cedana-upgrader`,
-which only that job uses. With `--set upgrades.enabled=false` neither is there, and the UI shows the
+which only that job uses. Whoever may create pods in the release's namespace can run one as it, as they can
+already run one as the helper, which is privileged on every node: give that namespace to nobody but the
+cluster's administrators. With `--set upgrades.enabled=false` neither is there, and the UI shows the
 command to run instead:
 
 ```bash
@@ -273,7 +275,8 @@ helm upgrade cedana oci://registry-1.docker.io/cedana/cedana-helm -n cedana-syst
 ```
 
 `--reset-then-reuse-values` keeps your values and takes the new chart's defaults for the rest;
-`--reuse-values` would keep the old chart's versions too. Where Argo CD or Flux keeps the install, change the
+`--reuse-values` would keep the old chart's versions too. Values that name a version stay as well, such as an airgapped
+install's `plugins.image.tag`: set them to the new release's, or leave them out, in the same command. Where Argo CD or Flux keeps the install, change the
 chart's version in Git: the UI shows the lines. From your own registry, copy the new release's images there
 first (the UI lists them), and the chart too, naming it with `upgrades.chart`.
 
