@@ -11,7 +11,7 @@ fullnameOverride: cedana
 # imageRegistry serves Cedana's images, which are private, to enrolled clusters: the login is
 # enrollment.token. Empty pulls straight from Docker Hub, which fails without your own
 # imagePullSecrets. An image whose repository names a registry itself is pulled from that one.
-imageRegistry: registry.cedana.ai
+imageRegistry: cloud.cedana.ai
 # imagePullSecrets are extra pull secrets for every Cedana pod, e.g. for a mirror: [{name: my-registry}].
 imagePullSecrets: []
 

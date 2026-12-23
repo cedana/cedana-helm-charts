@@ -64,10 +64,10 @@ hosted URL and `cedana://` storage don't.
    used to enroll a cluster lasts 7 days; create another for the next upgrade.
 
    ```bash
-   docker login registry.cedana.ai -u cedana --password-stdin <<<"$ENROLLMENT_TOKEN"
+   docker login cloud.cedana.ai -u cedana --password-stdin <<<"$ENROLLMENT_TOKEN"
    ```
 
-3. Copy each image this lists into your registry, from `registry.cedana.ai/cedana/<name>` at the same
+3. Copy each image this lists into your registry, from `cloud.cedana.ai/cedana/<name>` at the same
    tag (`alpine/k8s` is on Docker Hub). Your agreement with Cedana must include `kubernetes` for
    `cedana-plugins`, `gpu` too for `cedana-plugins-gpu`, and `token-factory` for `cedana-switchyard`:
    the registry refuses them otherwise, and says which is missing.
