@@ -330,5 +330,6 @@ the same enrollment token enrolls it again. The hook gives up on Cedana Cloud af
 still succeeds; only a hook pod that cannot start within a minute (its image cannot be pulled)
 fails the uninstall. `helm uninstall --no-hooks` then skips it, and the uninstaller too, which is
 also a hook: Cedana stays on the nodes, and the cluster has to be removed from Settings in the Cedana
-UI. A cluster that is gone without being uninstalled is removed
+UI. If you keep the namespace, delete its Secret `cedana-registry-uninstall` too, which holds the
+enrollment token: Helm releases before 4 can leave it. A cluster that is gone without being uninstalled is removed
 there too; installed again, it needs a new enrollment token.
