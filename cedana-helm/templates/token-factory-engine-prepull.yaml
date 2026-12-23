@@ -16,6 +16,7 @@ spec:
       labels:
         app.kubernetes.io/name: cedana-engine-prepull
     spec:
+      {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
       {{- with .Values.tokenFactory.enginePrepull.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
