@@ -421,7 +421,15 @@
         "namespace": {"$ref": "#/definitions/moved"}
       }
     },
-    "uninstaller": {
+    "upgrades": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "chart": {"type": "string", "minLength": 1}
+      }
+    },
+    "tools": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -431,14 +439,14 @@
             "repository": {"type": "string"},
             "tag": {"type": "string"},
             "digest": {"type": "string", "pattern": "^(sha256:[0-9a-f]{64})?$"},
-            "pullPolicy": {"type": "string", "enum": ["Always", "IfNotPresent", "Never"]},
-            "imagePullPolicy": {"$ref": "#/definitions/moved"}
+            "pullPolicy": {"type": "string", "enum": ["Always", "IfNotPresent", "Never"]}
           }
         }
       }
     },
     "dynamo": {"type": "object"},
     "nvidiaDevicePlugin": {"type": "object"},
+    "uninstaller": {"$ref": "#/definitions/moved"},
     "config": {"$ref": "#/definitions/moved"},
     "hostConfig": {"$ref": "#/definitions/moved"},
     "daemonHelper": {"$ref": "#/definitions/moved"},

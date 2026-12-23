@@ -122,6 +122,11 @@ Image reference for a {repository, tag, digest} value, served through imageRegis
 {{- printf "%s-spoke" (include "cedana-helm.fullname" .) -}}
 {{- end }}
 
+{{/* Name of the ServiceAccount of the job that upgrades Cedana. */}}
+{{- define "cedana-helm.upgraderName" -}}
+{{- printf "%s-upgrader" (include "cedana-helm.fullname" .) -}}
+{{- end }}
+
 {{/* Name of the UI's Deployment, Service and Ingress. */}}
 {{- define "cedana-helm.uiName" -}}
 {{- printf "%s-ui" (include "cedana-helm.fullname" .) -}}

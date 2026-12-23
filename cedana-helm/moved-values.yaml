@@ -69,7 +69,7 @@ spoke.storage: checkpoint.dir
 helper.image.imagePullPolicy: helper.image.pullPolicy
 spoke.image.imagePullPolicy: spoke.image.pullPolicy
 ui.image.imagePullPolicy: ui.image.pullPolicy
-uninstaller.image: uninstaller.image.repository and .tag
+uninstaller.image: tools.image.repository and .tag
 tokenFactory.switchyard.image.imagePullPolicy: tokenFactory.switchyard.image.pullPolicy
 tokenFactory.dcgmExporter.image.imagePullPolicy: tokenFactory.dcgmExporter.image.pullPolicy
 csx.image.imagePullPolicy: csx.image.pullPolicy

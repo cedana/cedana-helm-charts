@@ -1,0 +1,32 @@
+{{- if .Values.upgrades.enabled }}
+# Who upgrades Cedana when an admin asks for it in the UI or through the API: a job the spoke starts,
+# which runs `helm upgrade`. It is cluster-admin, as whoever installs the chart is: the chart makes
+# ClusterRoles, a RuntimeClass, webhooks and privileged pods. upgrades.enabled=false leaves it out.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "cedana-helm.upgraderName" . }}
+  labels:
+    app.kubernetes.io/component: upgrader
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "cedana-helm.upgraderName" . }}
+  labels:
+    app.kubernetes.io/component: upgrader
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: {{ include "cedana-helm.upgraderName" . }}
+  namespace: {{ .Release.Namespace }}
+{{- end }}

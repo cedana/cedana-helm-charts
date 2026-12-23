@@ -198,8 +198,8 @@ host:
 
 # helper is the DaemonSet that sets up every node and runs the cedana daemon on it.
 helper:
-  # image is the helper's. Its tag is the Cedana release this install names, which the nodes run until
-  # an admin picks another in the UI (see the README's "Releases and upgrades").
+  # image is the helper's. Its tag is the Cedana release this install is of (see the README's "Releases
+  # and upgrades").
   image:
     repository: cedana/cedana-helper-test
     tag: main   # last release v0.9.417
@@ -479,9 +479,20 @@ tokenFactory:
     tolerations:
       - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
 
-# uninstaller is what helm uninstall runs first, to clean up what the chart does not own.
-uninstaller:
-  # image needs kubectl and a shell. It names its registry, so it isn't pulled through imageRegistry.
+# upgrades let an admin upgrade Cedana from the UI or the API: a job in the cluster runs helm upgrade,
+# with the values of this install.
+upgrades:
+  # enabled gives that job, which only the spoke starts, cluster-admin: the rights installing this chart
+  # takes. false leaves upgrades to you, and the UI shows the command. Under Argo CD or Flux, upgrades
+  # are made in Git whatever this is.
+  enabled: true
+  # chart is where the new version comes from: change it for a mirror.
+  chart: oci://registry-1.docker.io/cedana/cedana-helm
+
+# tools is what upgrades run in, and what helm uninstall cleans up with.
+tools:
+  # image needs bash, helm, kubectl, jq and curl. It names its registry, so it isn't pulled through
+  # imageRegistry.
   image:
     repository: docker.io/alpine/k8s
     tag: 1.34.0

@@ -51,7 +51,8 @@ hosted URL and `cedana://` storage don't.
    helper: {image: {repository: registry.example.com/cedana/cedana-helper}}
    spoke: {image: {repository: registry.example.com/cedana/cedana-propagator}}
    ui: {image: {repository: registry.example.com/cedana/cedana-ui}}
-   uninstaller: {image: {repository: registry.example.com/alpine/k8s}}
+   tools: {image: {repository: registry.example.com/alpine/k8s}}
+   upgrades: {chart: oci://registry.example.com/cedana/cedana-helm}
    # The plugins image with the GPU plugin in it. Its tag is the one helper.image has in the chart's
    # values.yaml: a node's daemon and plugins must be of one release. Without GPUs, use
    # cedana-plugins and set plugins.gpu to none, or the nodes try to download the GPU plugin and
@@ -129,7 +130,7 @@ the spoke uses for gated repos.
 | `host` | what is set up on each node: containerd, host packages, `/dev/shm` |
 | `helper`, `spoke`, `ui`, `csx`, `tokenFactory.switchyard` | the workloads. Each has `image` (`repository`, `tag`, `digest`, `pullPolicy`), `podAnnotations`, `resources`, `nodeSelector`, `tolerations` and `affinity`, and its own settings |
 | `tokenFactory` | Token Factory, off by default |
-| `uninstaller` | the image `helm uninstall` cleans up with |
+| `upgrades`, `tools` | upgrades from the UI, and the image they and `helm uninstall` run in |
 | `dynamo`, `nvidiaDevicePlugin` | subcharts, off by default, with their own charts' values |
 
 A value the chart doesn't have, or of the wrong type, fails the install with its path
@@ -245,16 +246,36 @@ cluster through its gateway while `enrollment.remoteControl` is on (the default)
 
 #### Releases and upgrades
 
-The cluster runs one Cedana release: the helper image's (`helper.image.tag`), with each plugin
-at the version under `plugins` (`plugins.criu`, `plugins.gpu`, ...), any of which you can override. An admin (`cedana-admin`) can move the nodes to another release from the UI's Settings
-page, or follow the `stable` channel there to take each new release as it is published. The spoke
-keeps the pick in the ConfigMap `cedana-spoke-release` and gives each node the release's `cedana`
-and plugins, from Cedana Cloud's registry through the spoke, only once no Cedana workload runs on
-it, so a running workload never has its plugins replaced under it. A picked release brings its own
-plugin versions; a plugin the chart turns off (`plugins.gpu: none`, no `checkpoint.streams`) stays off.
+The cluster runs one Cedana release. A chart version names all of it: the images of the helper, spoke, UI
+and Switchyard, and the version of each plugin. So it is always upgraded whole.
 
-The spoke, helper, UI and Switchyard images change only with `helm upgrade`. An upgrade to a chart
-that names another release makes the nodes run that release again, over an earlier pick.
+An admin (`cedana-admin`) upgrades it from the UI, which says under the cluster's name when there is a
+newer release, or through the API (`POST /v1/clusters/local/release:upgrade`). The spoke then starts a job
+that runs `helm upgrade`, with the values this install has:
+
+1. It waits for running checkpoints and restores to end. New checkpoints wait for the upgrade, except those
+   of a node that is going away.
+2. It checks the values against the new chart. When they don't fit, it stops with nothing changed.
+3. It upgrades, and waits for every node that was up to be healthy on the new release. When no more nodes
+   become healthy for 15 minutes, or 5 when a pod can't start, it rolls back.
+
+All values stay but those that hold a part of Cedana at a version of its own: its images' `tag` and
+`digest`, a `-test` repository, and the versions under `plugins` (`none` stays). `kubectl -n cedana-system
+get configmap cedana-spoke-upgrade -o yaml` shows how it goes, as the UI does.
+
+The job is cluster-admin, the rights installing this chart takes, as the ServiceAccount `cedana-upgrader`,
+which only that job uses. With `--set upgrades.enabled=false` neither is there, and the UI shows the
+command to run instead:
+
+```bash
+helm upgrade cedana oci://registry-1.docker.io/cedana/cedana-helm -n cedana-system \
+  --version <version> --reset-then-reuse-values
+```
+
+`--reset-then-reuse-values` keeps your values and takes the new chart's defaults for the rest;
+`--reuse-values` would keep the old chart's versions too. Where Argo CD or Flux keeps the install, change the
+chart's version in Git: the UI shows the lines. From your own registry, copy the new release's images there
+first (the UI lists them), and the chart too, naming it with `upgrades.chart`.
 
 #### Shared Memory (SHM) Configuration
 
