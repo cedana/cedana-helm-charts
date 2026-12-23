@@ -85,7 +85,7 @@ spec:
         {{- with .Values.cluster.name }}
         - --cluster-name={{ . }}
         {{- end }}
-        - --storage={{ .Values.checkpoint.dir }}
+        - --checkpoint-dir={{ .Values.checkpoint.dir }}
         {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
         - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
         - --remote-control={{ .Values.enrollment.remoteControl }}
