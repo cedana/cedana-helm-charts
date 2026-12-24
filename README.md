@@ -213,9 +213,11 @@ do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRol
 - `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
 
 People who reach the cluster from your hosted Cedana URL act in it as the user `cedana:<email>` in the
-group `cedana:admins`. `enrollment.hostedRole` is the role the chart gives that group, in every
+group `cedana:admins`. An access key made there acts as its person, or as the user `cedana:key:<name>`,
+in the group of its role: `cedana:admins`, `cedana:editors` or `cedana:viewers`. `enrollment.hostedRole`
+is the role the chart gives people, and the most it gives a key, in every
 namespace: `admin` (the default), `editor`, `viewer` or `none`. Change it with `helm upgrade`. With
-`none`, bind the group, or single people, yourself:
+`none`, bind the groups, or single people and keys, yourself:
 
 ```bash
 # everyone in the organization may look
