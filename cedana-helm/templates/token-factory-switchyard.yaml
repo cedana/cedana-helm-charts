@@ -42,6 +42,7 @@ spec:
   template:
     metadata:
       annotations:
+        checksum/config: {{ .Values.tokenFactory.switchyard.providers | toJson | sha256sum }}
         prometheus.io/scrape: "true"
         prometheus.io/port: "4000"
         prometheus.io/path: /metrics
