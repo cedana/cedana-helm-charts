@@ -28,9 +28,10 @@ enrollment:
   # remoteControl lets the organization's people reach this cluster at the hosted URL, through its
   # gateway. The cluster dials out; nothing dials in. false keeps it reachable only from inside.
   remoteControl: true
-  # hostedRole is what the organization's people may do here through the gateway, in every namespace:
-  # admin, editor or viewer (the cedana-* ClusterRole bound to their group, cedana:admins), or none,
-  # to bind the group or single people (the user cedana:<email>) yourself.
+  # hostedRole is the most that the organization's people and access keys may do here through the
+  # gateway, in every namespace: admin, editor or viewer (the cedana-* ClusterRole bound to people's
+  # group, cedana:admins; a key has its own role, up to this one), or none, to bind the groups, single
+  # people (the user cedana:<email>) or keys (cedana:key:<name>) yourself.
   hostedRole: admin
   # support lets Cedana Engineering read (never change) this cluster through the gateway to debug it, as
   # the group cedana:support bound to cedana-viewer. They need a short-lived token Cedana Cloud gives

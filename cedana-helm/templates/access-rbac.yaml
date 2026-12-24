@@ -71,14 +71,23 @@ rules:
   resources: ["*"]
   verbs: ["*"]
 ---
-{{- with .Values.enrollment.hostedRole }}
-{{- if ne . "none" }}
-# The organization's people, through the gateway. A binding's role can't change, so its name has the
-# role: another hostedRole is another binding.
+{{- $hosted := .Values.enrollment.hostedRole }}
+{{- if ne $hosted "none" }}
+{{- /* Each group's own role, or hostedRole where that is less */}}
+{{- $roles := list "viewer" "editor" "admin" }}
+{{- $most := get (dict "viewer" 0 "editor" 1 "admin" 2) $hosted | int }}
+{{- $groups := dict }}
+{{- range $i, $role := $roles }}
+{{- $given := index $roles (min $i $most) }}
+{{- $_ := set $groups $given (append (get $groups $given | default list) (printf "cedana:%ss" $role)) }}
+{{- end }}
+{{- range $role, $of := $groups }}
+# The organization's people (cedana:admins) and its access keys, through the gateway. A binding's role
+# can't change, so its name has the role.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: cedana-hosted-{{ . }}
+  name: cedana-hosted-{{ $role }}
   labels:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/created-by: cedana-helm
@@ -87,11 +96,13 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: cedana-{{ . }}
+  name: cedana-{{ $role }}
 subjects:
+{{- range $of }}
 - kind: Group
   apiGroup: rbac.authorization.k8s.io
-  name: cedana:admins
+  name: {{ . }}
+{{- end }}
 ---
 {{- end }}
 {{- end }}
