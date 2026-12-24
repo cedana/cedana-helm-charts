@@ -2,39 +2,45 @@
 # configuration (daemon, checkpoint, gpu, criu, plugins, aws) are what it runs with on every node.
 # Sizes are Kubernetes quantities (512Mi, 8Gi). values.schema.json rejects a value that isn't here,
 # and moved-values.yaml says where one from an earlier chart went.
+#
+# https://docs.cedana.ai/reference/helm-values is made from this file: the comment above a value begins
+# with its name, and is what the page says of it. A page of the docs is linked by its address.
 
-# nameOverride is the app.kubernetes.io/name label.
+# nameOverride is the `app.kubernetes.io/name` label.
 nameOverride: cedana
 # fullnameOverride is the prefix of the names of what the chart installs.
 fullnameOverride: cedana
 
 # imageRegistry serves Cedana's images, which are private, to enrolled clusters: the login is
-# enrollment.token. Empty pulls straight from Docker Hub, which fails without your own
-# imagePullSecrets. An image whose repository names a registry itself is pulled from that one.
+# `enrollment.token`. Empty pulls straight from Docker Hub, which fails without your own
+# `imagePullSecrets`. An image whose repository names a registry itself is pulled from that one: see
+# https://docs.cedana.ai/administer/airgapped.
 imageRegistry: cloud.cedana.ai
-# imagePullSecrets are extra pull secrets for every Cedana pod, e.g. for a mirror: [{name: my-registry}].
+# imagePullSecrets are extra pull secrets for every Cedana pod, for a mirror: `[{name: my-registry}]`.
 imagePullSecrets: []
 
 # enrollment connects the cluster to Cedana Cloud, which serves its nodes Cedana's images and
 # binaries. Once installed, checkpoint and restore do not need Cedana Cloud to be reachable, unless
 # checkpoints are in cedana:// storage.
 enrollment:
-  # token is the enrollment token from the Cedana UI, the only value an install needs. Leave it and
-  # existingSecret empty only with imageRegistry "" and your own imagePullSecrets. On helm uninstall
-  # the cluster removes itself from Cedana Cloud with it.
+  # token is the enrollment token from the Cedana UI, the only value an install needs. It is also the
+  # login that pulls Cedana's images. Leave it and `existingSecret` empty only with `imageRegistry: ""`
+  # and your own `imagePullSecrets`. On `helm uninstall` the cluster removes itself from Cedana Cloud
+  # with it.
   token: ""
-  # existingSecret names a Secret holding the token under the key enrollment-token, instead of token.
+  # existingSecret names a Secret holding the token under the key `enrollment-token`, instead of `token`.
   existingSecret: ""
   # remoteControl lets the organization's people reach this cluster at the hosted URL, through its
-  # gateway. The cluster dials out; nothing dials in. false keeps it reachable only from inside.
+  # gateway. The cluster dials out; nothing dials in. `false` keeps it reachable only from inside.
   remoteControl: true
   # hostedRole is the most that the organization's people and access keys may do here through the
-  # gateway, in every namespace: admin, editor or viewer (the cedana-* ClusterRole bound to people's
-  # group, cedana:admins; a key has its own role, up to this one), or none, to bind the groups, single
-  # people (the user cedana:<email>) or keys (cedana:key:<name>) yourself.
+  # gateway, in every namespace: `admin`, `editor` or `viewer` (the `cedana-*` ClusterRole bound to
+  # people's group, `cedana:admins`; a key has its own role, up to this one), or `none`, to bind the
+  # groups, single people (the user `cedana:<email>`) or keys (`cedana:key:<name>`) yourself. See
+  # https://docs.cedana.ai/administer/access#roles.
   hostedRole: admin
   # support lets Cedana Engineering read (never change) this cluster through the gateway to debug it, as
-  # the group cedana:support bound to cedana-viewer. They need a short-lived token Cedana Cloud gives
+  # the group `cedana:support` bound to `cedana-viewer`. They need a short-lived token Cedana Cloud gives
   # them for the organization.
   support: true
   # cloudURL is Cedana Cloud's address; empty is the one Cedana runs.
@@ -44,20 +50,20 @@ enrollment:
 
 # cluster is how this cluster is known in the UI and to Cedana Cloud.
 cluster:
-  # name is shown wherever the cluster is.
+  # name is the cluster's name in the UI.
   name: ""
-  # id identifies the cluster for good; empty is the UID of the kube-system namespace.
+  # id identifies the cluster for good; empty is the UID of the `kube-system` namespace.
   id: ""
 
 # checkpoint is how checkpoints are taken, where they are kept and how they are restored.
 checkpoint:
-  # dir is where the cluster keeps checkpoints:
-  # - cedana://<path>: storage Cedana runs. Nodes write and read it directly in Cedana's bucket, over
+  # dir is where the cluster keeps checkpoints (see https://docs.cedana.ai/administer/storage):
+  # - `cedana://<path>`: storage Cedana runs. Nodes write and read it directly in Cedana's bucket, over
   #   HTTPS, with links Cedana Cloud signs, so it works only while Cedana Cloud does.
-  # - s3://<bucket>/<path>: your own S3 storage (see aws).
-  # - csx://: Cedana Storage Express, which persists to NFS and caches in RAM and on local disk (see
-  #   csx). It can't stream: leave streams at 0.
-  # - <path>: a directory on each node. Unless it is on a filesystem the nodes share, a checkpoint
+  # - `s3://<bucket>/<path>`: your own S3 storage (see `aws`).
+  # - `csx://`: Cedana Storage Express, which persists to NFS and caches in RAM and on local disk (see
+  #   `csx`). It can't stream: leave `streams` at 0.
+  # - `<path>`: a directory on each node. Unless it is on a filesystem the nodes share, a checkpoint
   #   restores only on the node that took it.
   dir: /tmp
   # streams is how many parallel streams a checkpoint is written to and read from storage with, at
@@ -65,7 +71,7 @@ checkpoint:
   streams: 0
   # streamMemoryLimit is the most memory streaming may use.
   streamMemoryLimit: 4Gi
-  # compression is none, tar, lz4, gzip or zlib.
+  # compression is `none`, `tar`, `lz4`, `gzip` or `zlib`.
   compression: none
   # async compresses and uploads after the checkpoint is taken. For checkpoints too large to write
   # straight to a bucket; one can be restored only once it is uploaded, which may be after it shows
@@ -85,8 +91,8 @@ gpu:
   # shmSize is the most shared memory a GPU controller may use, enough for most workloads. Reduce it
   # when memory is short or only small workloads run.
   shmSize: 8Gi
-  # restoreNIC is how restored UCX contexts pick their RDMA NIC: auto (closest to the GPU), mapping
-  # (VLLM_GPU_NIC_PCIE_MAPPING) or off (as checkpointed).
+  # restoreNIC is how restored UCX contexts pick their RDMA NIC: `auto` (closest to the GPU), `mapping`
+  # (`VLLM_GPU_NIC_PCIE_MAPPING`) or `off` (as checkpointed).
   restoreNIC: auto
   # dedup leaves duplicate GPU memory out of checkpoints.
   dedup: true
@@ -94,84 +100,90 @@ gpu:
   templates: false
   # delta saves only the GPU memory changed since the previous checkpoint.
   delta: false
-  # verify checks restored GPU state against the checkpoint, and records its checksum: off, warn (log
-  # mismatches) or strict (fail the restore).
+  # verify checks restored GPU state against the checkpoint, and records its checksum: `off`, `warn`
+  # (log mismatches) or `strict` (fail the restore).
   verify: warn
-  # profiling profiles CUDA calls.
+  # profiling logs how long each CUDA call took, for debugging.
   profiling: false
-  # computeSanitizer runs restored GPU workers under compute-sanitizer, to debug them.
+  # computeSanitizer runs restored GPU workers under `compute-sanitizer`, to debug them.
   computeSanitizer: false
-  # directIO reads and writes GPU checkpoints with O_DIRECT, which is faster as it bypasses the page
+  # directIO reads and writes GPU checkpoints with `O_DIRECT`, which is faster as it bypasses the page
   # cache.
   directIO:
     enabled: true
-    # btrfsNocow marks GPU checkpoint files on btrfs NOCOW so O_DIRECT works there, which turns off
-    # btrfs data checksums for them; false keeps the checksums (writes fall back to buffered).
+    # btrfsNocow marks GPU checkpoint files on btrfs NOCOW so `O_DIRECT` works there, which turns
+    # off btrfs data checksums for them; `false` keeps the checksums (writes fall back to buffered).
     btrfsNocow: true
     # bufferCount is how many staging buffers GPU memory is restored through, at least 2.
     bufferCount: 8
 
 # criu is CRIU, which checkpoints everything but GPU state.
 criu:
-  # logLevel is CRIU's: 1 (errors), 2 (warnings), 3 (info) or 4 (debug).
+  # logLevel is how much CRIU logs: 1 (errors), 2 (warnings), 3 (info) or 4 (debug).
   logLevel: 2
   # zeroElide leaves all-zero shared memory and ghost file pages out of dumps (restored as zeros).
   zeroElide: true
   # shmemDumpThreads is how many threads scan and write shared memory segments on dump.
   shmemDumpThreads: 1
   # plugins let CRIU checkpoint processes that hold these devices open. They do nothing on nodes
-  # without them; false removes the plugin from the nodes.
+  # without them; `false` removes the plugin from the nodes.
   plugins:
-    # nvidiaDev is for /dev/nvidia* (e.g. NVML users).
+    # nvidiaDev is for `/dev/nvidia*` (e.g. NVML users).
     nvidiaDev: true
-    # infiniband is for /dev/infiniband/*.
+    # infiniband is for `/dev/infiniband/*`.
     infiniband: true
 
 # daemon is the cedana daemon the helper runs on every node.
 daemon:
-  # address is what the daemon listens on: a socket path for unix, host:port for tcp. The socket's
+  # address is what the daemon listens on: a socket path for `unix`, `<host>:<port>` for `tcp`. The socket's
   # directory is shared with the helper's pods, so keep it a dedicated one.
   address: /run/cedana/cedana.sock
-  # protocol is unix, tcp (binds a port of the node) or vsock (for virtual machines).
+  # protocol is `unix`, `tcp` (binds a port of the node) or `vsock` (for virtual machines).
   protocol: unix
-  # logLevel is trace, debug, info, warn or error.
+  # logLevel is `trace`, `debug`, `info`, `warn` or `error`.
   logLevel: info
-  # profiling records how long each step of a checkpoint and restore took.
+  # profiling shows where the time went in the output of a `cedana` command run on the node. It is
+  # recorded either way.
   profiling: true
-  # metrics sends the daemon's logs, metrics and traces to the spoke.
+  # metrics sends the daemon's logs and traces to the spoke, for the operations' pages.
   metrics: true
 
 # plugins are the versions of what the nodes run beside cedana itself, which is the helper image's.
 # With builds alpha a version is a branch; with release, a released version.
 plugins:
-  # builds says where the plugins come from: release, alpha, or local for the ones the helper image has.
+  # builds is where the plugins come from: `release`, `alpha`, or `local` for the ones the helper
+  # image has.
   builds: alpha
+  # criu is the version of CRIU and its plugins.
   criu: criu-dev     # last release v4.3-cedana.03
+  # ociRuntime is the version of the runtime that containerd runs Cedana's pods with.
   ociRuntime: main   # last release v0.0.1
-  # gpu is none on a cluster without GPUs.
+  # gpu is the version of the GPU plugin, or `none` on a cluster without GPUs.
   gpu: main          # last release v0.8.17
-  # streamer is installed only with checkpoint.streams.
+  # streamer is the version of the streamer, installed only with `checkpoint.streams`.
   streamer: main     # last release v0.1.6
-  # image has the plugins in one image, pulled through imageRegistry, and with a tag or digest is
-  # used instead of the versions above but gpu's: it doesn't have the GPU plugin (only organizations
+  # image is one image with the plugins, pulled through `imageRegistry`. With a tag or digest it is used
+  # instead of the versions above but `gpu`'s: it doesn't have the GPU plugin (only organizations
   # entitled to GPUs may have it), which is still downloaded. An airgapped cluster with GPUs uses
-  # cedana-plugins-gpu, which has it (see the README). Without a tag and digest each plugin is
-  # downloaded from Cedana Cloud's registry, through the spoke.
+  # `cedana-plugins-gpu`, which has it: see https://docs.cedana.ai/administer/airgapped. Without a tag
+  # and digest each plugin is downloaded from Cedana Cloud's registry, through the spoke.
   image:
     repository: cedana/cedana-plugins-test
     tag: ""
     digest: ""
     pullPolicy: IfNotPresent
 
-# aws is the login for S3 or S3-compatible storage (an s3:// checkpoint.dir).
+# aws is the login for S3 or S3-compatible storage (an `s3://` `checkpoint.dir`).
 aws:
-  # credentialsMode is static (the keys below), eksPodIdentity or ambient (IRSA, the node's role, or
-  # whatever else the AWS default chain finds).
+  # credentialsMode is `static` (the keys below), `eksPodIdentity` or `ambient` (IRSA, the node's role,
+  # or whatever else the AWS default chain finds).
   credentialsMode: static
+  # accessKeyId is the access key's id.
   accessKeyId: ""
+  # secretAccessKey is the access key's secret.
   secretAccessKey: ""
-  # existingSecret names a Secret holding the secret access key under the key aws-secret-access-key,
-  # instead of secretAccessKey.
+  # existingSecret names a Secret holding the secret access key under the key `aws-secret-access-key`,
+  # instead of `secretAccessKey`.
   existingSecret: ""
   # region is the bucket's; empty is the default region.
   region: ""
@@ -180,27 +192,28 @@ aws:
 
 # host is what the helper finds and sets up on each node.
 host:
-  # containerdAddress is containerd's socket: /run/k3s/containerd/containerd.sock on K3s and RKE2.
+  # containerdAddress is the socket of containerd. On K3s and RKE2 it is
+  # `/run/k3s/containerd/containerd.sock`.
   containerdAddress: /run/containerd/containerd.sock
   # configureRuntime adds the cedana runtime to containerd's config and raises kubelet's request
-  # timeout, restarting each when that changed something. false leaves both to you.
+  # timeout, restarting each when that changed something. `false` leaves both to you.
   configureRuntime: true
-  # installDeps installs the host packages Cedana needs (CRIU's libraries, iptables, pidof, ...) when
-  # they are missing; installed ones are never upgraded. false changes no packages: the helper only
+  # installDeps installs the host packages Cedana needs (CRIU's libraries, `iptables`, `pidof`, ...) when
+  # they are missing; installed ones are never upgraded. `false` changes no packages: the helper only
   # logs what is missing with the commands that install it, e.g. to run in the node image.
   installDeps: true
-  # shm grows /dev/shm on the nodes, for workloads that need large shared memory.
+  # shm grows `/dev/shm` on the nodes, for workloads that need large shared memory.
   shm:
     enabled: false
-    # size is what /dev/shm is set to.
+    # size is what `/dev/shm` is set to.
     size: 10Gi
-    # minSize is what /dev/shm must be smaller than to be changed.
+    # minSize is what `/dev/shm` must be smaller than to be changed.
     minSize: 10Gi
 
 # helper is the DaemonSet that sets up every node and runs the cedana daemon on it.
 helper:
-  # image is the helper's. Its tag is the Cedana release this install is of (see the README's "Releases
-  # and upgrades").
+  # image is the helper's image. Its tag is the Cedana release this install is of: see
+  # https://docs.cedana.ai/administer/upgrade.
   image:
     repository: cedana/cedana-helper-test
     tag: main   # last release v0.9.417
@@ -209,9 +222,11 @@ helper:
     pullPolicy: IfNotPresent
   # serviceAccount is the helper's, which cloud IAM roles for S3 are given to.
   serviceAccount:
-    # create is false to use an existing ServiceAccount of this name.
+    # create is `false` to use an existing ServiceAccount of this name.
     create: true
+    # name is the ServiceAccount's name.
     name: cedana-helper
+    # annotations are the ServiceAccount's, such as an IAM role.
     annotations: {}
   updateStrategy:
     maxSurge: 0
@@ -221,13 +236,14 @@ helper:
   startupTimeoutSeconds: 600
   podAnnotations: {}
   resources: {}
-  # nodeSelector restricts Cedana to labeled nodes; empty is every node.
+  # nodeSelector restricts Cedana to labeled nodes (see
+  # https://docs.cedana.ai/kubernetes/cluster-setup#choose-the-nodes); empty is every node.
   #   kubectl label nodes <node-name> cedana.ai/enabled=true
   #   nodeSelector: {cedana.ai/enabled: "true"}
   nodeSelector: {}
   tolerations: []
   # affinity can keep the helper off nodes it can't set up, such as Bottlerocket's (EKS Auto Mode):
-  # NotIn eks.amazonaws.com/compute-type: [auto].
+  # `NotIn` `eks.amazonaws.com/compute-type: [auto]`.
   affinity: {}
 
 # spoke is the cluster's Cedana API, one per cluster. The helper on every node holds a gRPC stream
@@ -241,15 +257,16 @@ spoke:
     # digest is used instead of tag.
     digest: ""
     pullPolicy: IfNotPresent
-  # auth is who may call the API. kubernetes: callers present a Kubernetes token, and RBAC on the API
-  # group cedana.ai decides what they may do (the ClusterRoles cedana-viewer, cedana-editor and
-  # cedana-admin). none: anyone, anything.
+  # auth is who may call the API. `kubernetes`: callers present a Kubernetes token, and RBAC on the API
+  # group `cedana.ai` decides what they may do (the ClusterRoles `cedana-viewer`, `cedana-editor` and
+  # `cedana-admin`). `none`: anyone who reaches it may do anything, so never on a shared cluster.
   auth: kubernetes
-  # persistence is the volume of the spoke's state: its history, Token Factory's (captured calls take
+  # persistence keeps the spoke's state on a volume: its history, Token Factory's (captured calls take
   # about 2 KB per thousand prompt tokens), the nodes' logs and traces, and the binaries it keeps for
   # the nodes. Disabled, all that is lost with the pod.
   persistence:
     enabled: true
+    # size is the volume's size.
     size: 4Gi
     # storageClass is empty for the cluster's default. A cluster without one (EKS from 1.30) must
     # name one here.
@@ -257,12 +274,12 @@ spoke:
   # telemetry is the nodes' logs and traces, which stay in the cluster, for 30 days.
   telemetry:
     # maxSize is what they may take of the volume; past it the oldest hours go first. Keep it well
-    # under persistence.size.
+    # under `persistence.size`.
     maxSize: 2Gi
   # extraArgs are more flags for the spoke.
   extraArgs: []
   podAnnotations: {}
-  # resources has no memory limit: the spoke keeps the cluster's pods, ReplicaSets and nodes in memory,
+  # resources are without a memory limit: the spoke keeps the cluster's pods, ReplicaSets and nodes in memory,
   # which grows with the cluster. The requests keep it from being the first evicted.
   resources:
     requests: {cpu: 100m, memory: 256Mi}
@@ -270,7 +287,7 @@ spoke:
   tolerations: []
   affinity: {}
 
-# ui is the Cedana UI in the cluster. It needs nothing outside the cluster, so it keeps working when
+# ui runs the Cedana UI in the cluster. It needs nothing outside the cluster, so it keeps working when
 # Cedana Cloud can't be reached. The install's notes say how to open it and sign in.
 ui:
   enabled: true
@@ -284,11 +301,14 @@ ui:
   # ingress serves the UI outside the cluster.
   ingress:
     enabled: false
+    # className is the ingress class.
     className: ""
+    # host is the name the UI is served at.
     host: ""
-    # tlsSecret names a Secret with the certificate for host; empty serves plain HTTP, which only
+    # tlsSecret names a Secret with the certificate for `host`; empty serves plain HTTP, which only
     # belongs behind TLS ended elsewhere.
     tlsSecret: ""
+    # annotations are the ingress's annotations.
     annotations: {}
   podAnnotations: {}
   resources:
@@ -297,7 +317,7 @@ ui:
   tolerations: []
   affinity: {}
 
-# csx is Cedana Storage Express, a DaemonSet installed when checkpoint.dir is csx://. Checkpoints are
+# csx is Cedana Storage Express, a DaemonSet installed when `checkpoint.dir` is `csx://`. Checkpoints are
 # written to RAM first, to freeze the workload for less time, then to NFS, and cached in RAM and on
 # local disk for faster restores.
 csx:
@@ -309,6 +329,7 @@ csx:
     pullPolicy: IfNotPresent
   # address is the socket CSX listens on.
   address: /run/csx.sock
+  # logLevel is how much CSX logs.
   logLevel: info
   # nfs is where checkpoints are kept for good.
   nfs:
@@ -320,31 +341,32 @@ csx:
   memoryCache:
     # percent is how much of the node's RAM it may take; 0 disables it.
     percent: 25
-    # path is created if it doesn't exist.
+    # path is where it is mounted, created if it doesn't exist.
     path: /cedana/memstore/
   # diskCache caches checkpoints on the node's disk.
   diskCache:
-    # limit is how much disk it may take, in whole Gi; 0Gi disables it.
+    # limit is how much disk it may take, in whole `Gi`; `0Gi` disables it.
     limit: 1000Gi
-    # path is created if it doesn't exist.
+    # path is the cache's directory, created if it doesn't exist.
     path: /cedana/diskstore/
   # tmpDir holds checkpoints being written, or not yet copied to NFS. CSX empties it on shutdown, so
   # it must be CSX's alone.
   tmpDir:
+    # path is the directory, created if it doesn't exist.
     path: /cedana/tmpdir
-    # type is tmpfs (CSX mounts one, so they are in RAM) or disk (on whatever filesystem path is).
+    # type is `tmpfs` (CSX mounts one, so they are in RAM) or `disk` (on whatever filesystem `path` is).
     type: tmpfs
     # objectLimit is how many it may hold at once; past it, checkpoints are written straight to NFS.
     objectLimit: 1
-  # directIO copies and moves files over 1 MiB with O_DIRECT, bypassing the page cache, where it can.
+  # directIO copies and moves files over 1 MiB with `O_DIRECT`, bypassing the page cache, where it can.
   directIO:
     enabled: true
-    # bufferSize is one buffer's size, in whole Mi.
+    # bufferSize is one buffer's size, in whole `Mi`.
     bufferSize: 64Mi
     # bufferCount is how many buffers there are in total, at least 2. Every file being copied uses a
     # pair; further copies wait for one.
     bufferCount: 16
-  # hugePages mounts CSX's tmpfs with huge=within_size. Disable it on kernels without transparent
+  # hugePages mounts CSX's tmpfs with `huge=within_size`. Disable it on kernels without transparent
   # hugepage support.
   hugePages: true
   # maxIOGoroutines is how many files one copy or move works on at once.
@@ -364,53 +386,58 @@ csx:
     maxUnavailable: 99999
   podAnnotations: {}
   resources: {}
-  # nodeSelector restricts CSX to labeled nodes, as helper.nodeSelector does the helper.
+  # nodeSelector restricts CSX to labeled nodes, as `helper.nodeSelector` does the helper.
   nodeSelector: {}
   tolerations: []
   affinity: {}
 
 # tokenFactory serves the cluster's models through Switchyard, an OpenAI-compatible gateway, waking
 # and parking them by demand from checkpoints. Models run on the NVIDIA Dynamo platform
-# (dynamo.enabled installs it). See values-token-factory.yaml. The organization's agreement must
+# (`dynamo.enabled` installs it). See `values-token-factory.yaml` and
+# https://docs.cedana.ai/token-factory/turn-on. The organization's agreement must
 # include Token Factory: without, the spoke starts no model.
 tokenFactory:
   enabled: false
-  # capture is the calls served under a contract with spec.capture, kept in full in the spoke's
-  # volume. Reading them needs get on traces.cedana.ai (admin has it).
+  # capture is the calls served under a contract with `spec.capture`, kept in full in the spoke's
+  # volume. Reading them needs `get` on `traces.cedana.ai` (admin has it).
   capture:
     # retentionDays is how long they are kept; 0 is the spoke's default, 30.
     retentionDays: 30
   models:
     # sharedDir is a host directory on a filesystem every GPU node mounts (e.g. the one CSX persists
-    # to). Trained weights and Trainer saves go to its trained/ directory instead of each node's
-    # /var/lib/cedana/models/trained, so a trained model serves from any node and a Trainer wakes on
+    # to). Trained weights and Trainer saves go to its `trained/` directory instead of each node's
+    # `/var/lib/cedana/models/trained`, so a trained model serves from any node and a Trainer wakes on
     # any free GPU; base weights, merged LoRAs and the Trainer install stay on each node. Empty keeps
     # everything on each node. Before setting this on a cluster with trained weights or saves, copy
-    # each node's /var/lib/cedana/models/trained into <sharedDir>/trained so they aren't hidden.
+    # each node's `/var/lib/cedana/models/trained` into `<sharedDir>/trained` so they aren't hidden.
     sharedDir: ""
-    # trainerStableIdDir is a host directory holding libstableid.so (Cedana's stable-id shim).
+    # trainerStableIdDir is a host directory holding `libstableid.so` (Cedana's stable-id shim).
     # Trainers that park preload it so their SQLite database keeps one lock table across a restore.
     # Empty: none.
     trainerStableIdDir: ""
   # huggingface is the Hugging Face hub, or a mirror, the spoke and models read from.
   huggingface:
-    # endpoint is for weight downloads, config.json reads and hub search; empty is
-    # https://huggingface.co.
+    # endpoint is for weight downloads, `config.json` reads and hub search; empty is
+    # `https://huggingface.co`.
     endpoint: ""
-    # tokenSecret is an existing Secret holding a hub token, for hub search and config.json reads of
+    # tokenSecret is an existing Secret holding a hub token, for hub search and `config.json` reads of
     # gated or private repos. A model's weight download uses its own secret.
     tokenSecret:
+      # name is the Secret's name.
       name: ""
+      # key is the key in it that holds the token.
       key: token
-  # engines are the images models run on; empty keeps the spoke's (Dynamo 1.6.2 runtimes from nvcr.io).
-  # From a mirror, list the same images under enginePrepull.images.
+  # engines are the images models run on; empty keeps the spoke's (Dynamo 1.6.2 runtimes from `nvcr.io`).
+  # From a mirror, list the same images under `enginePrepull.images`.
   engines:
     sglang:
+      # image is what models with the engine SGLang run on.
       image: ""
     vllm:
+      # image is what models with the engine vLLM run on.
       image: ""
   # loopImage is what a contract's improvement loop runner runs in (it pip-installs the runner's
-  # requirements at start); empty is python:3.12-slim. From a mirror, an image with them installed.
+  # requirements at start); empty is `python:3.12-slim`. From a mirror, an image with them installed.
   loopImage: ""
   # isolateModels gives each model a NetworkPolicy that admits only Switchyard to its frontend, so
   # callers can't skip the gateway's checks. Needs a CNI that enforces NetworkPolicy.
@@ -431,20 +458,22 @@ tokenFactory:
       pullPolicy: IfNotPresent
     # publicURL is where callers reach it, shown in the catalog; empty is the in-cluster service.
     publicURL: ""
-    # replicaCount is 2 so that losing one replica is no outage.
+    # replicaCount is how many replicas run: 2, so that losing one is no outage.
     replicaCount: 2
     service:
+      # type is `ClusterIP`, `NodePort` or `LoadBalancer`.
       type: ClusterIP
+      # port is the Service's port.
       port: 4000
-      # nodePort is the node's port with type NodePort; 0 lets Kubernetes pick.
+      # nodePort is the node's port with type `NodePort`; 0 lets Kubernetes pick.
       nodePort: 0
-    # providers are outside providers a contract can send requests to, by name. format: openai_chat,
-    # openai_responses or anthropic_messages. Keys come from an existing Secret.
+    # providers are outside providers a contract can send requests to, by name. `format` is
+    # `openai_chat`, `openai_responses` or `anthropic_messages`. Keys come from an existing Secret.
     #   openai: {format: openai_chat, baseURL: https://api.openai.com/v1, secret: {name: provider-keys, key: openai}}
     #   anthropic: {format: anthropic_messages, baseURL: https://api.anthropic.com/v1, secret: {name: provider-keys, key: anthropic}}
     providers: {}
     # otlpEndpoint is an OTLP collector for its traces and metrics, e.g.
-    # http://otel-collector.monitoring:4318.
+    # `http://otel-collector.monitoring:4318`.
     otlpEndpoint: ""
     podAnnotations: {}
     resources:
@@ -456,9 +485,10 @@ tokenFactory:
     affinity: {}
   # enginePrepull pulls engine images onto GPU nodes at install, so a first model start skips the pull.
   enginePrepull:
+    # images are the ones to pull.
     images:
       - nvcr.io/nvidia/ai-dynamo/sglang-runtime:1.6.2
-    # nodeSelector is empty for the nodes with nvidia.com/gpu.product (GPU feature discovery).
+    # nodeSelector is empty for the nodes with `nvidia.com/gpu.product` (GPU feature discovery).
     nodeSelector: {}
     # tolerations are only the standard GPU taint: tolerating everything parks pods Pending on dead or
     # tainted nodes.
@@ -480,41 +510,44 @@ tokenFactory:
     tolerations:
       - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
 
-# upgrades let an admin upgrade Cedana from the UI or the API: a job in the cluster runs helm upgrade,
-# with the values of this install.
+# upgrades is whether an admin can upgrade Cedana from the UI or the API: a job in the cluster runs
+# `helm upgrade`, with the values of this install.
 upgrades:
-  # enabled gives that job cluster-admin, the rights installing this chart takes, as a ServiceAccount
-  # only it uses. Anyone who can create pods in this namespace can use it too, so leave the namespace to
-  # cluster admins, as the helper there is privileged on every node anyway. false leaves upgrades to you,
+  # The job has cluster-admin, the rights installing this chart takes, as a ServiceAccount only it
+  # uses. Anyone who can create pods in this namespace can use it too, so leave the namespace to
+  # cluster admins, as the helper there is privileged on every node anyway. `false` leaves upgrades to you,
   # and the UI shows the command. Under Argo CD or Flux, upgrades are made in Git whatever this is.
   enabled: true
   # chart is where the new version comes from: change it for a mirror.
   chart: oci://registry-1.docker.io/cedana/cedana-helm
 
-# tools is what upgrades run in, and what helm uninstall cleans up with.
+# tools is what upgrades run in, and what `helm uninstall` cleans up with.
 tools:
-  # image needs bash, helm, kubectl, jq and curl. It names its registry, so it isn't pulled through
-  # imageRegistry.
+  # image has `bash`, `helm`, `kubectl`, `jq` and `curl`. It names its registry, so it isn't pulled
+  # through `imageRegistry`.
   image:
     repository: docker.io/alpine/k8s
     tag: 1.34.0
     digest: ""
     pullPolicy: IfNotPresent
 
-# dynamo is a subchart: the NVIDIA Dynamo platform, the operator Token Factory's models run on (it
-# applies the nvidia.com CRDs itself at start). 1.6.x discovers workers through the Kubernetes API and
+# dynamo installs the NVIDIA Dynamo platform, a subchart: the operator Token Factory's models run on (it
+# applies the `nvidia.com` CRDs itself at start). 1.6.x discovers workers through the Kubernetes API and
 # uses TCP/ZMQ planes, so neither NATS nor etcd is installed.
 dynamo:
   enabled: false
   global:
     grove:
-      # Runs every DGD as a Grove PodCliqueSet unless annotated nvidia.com/enable-grove=false.
+      # install runs every DGD as a Grove PodCliqueSet unless annotated `nvidia.com/enable-grove=false`.
       install: false
 
-# nvidiaDevicePlugin is a subchart: NVIDIA's device plugin, for clusters without one (e.g. plain k3s).
+# nvidiaDevicePlugin installs NVIDIA's device plugin, a subchart, for clusters without one (e.g. plain
+# k3s).
 # Its GFD (with NFD) labels GPU nodes, which the plugin and the DCGM exporter select on.
 nvidiaDevicePlugin:
   enabled: false
+  # runtimeClassName is what the plugin's own pods run with.
   runtimeClassName: nvidia
   gfd:
+    # enabled labels the GPU nodes.
     enabled: true
