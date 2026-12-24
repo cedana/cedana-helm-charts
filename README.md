@@ -15,8 +15,8 @@ helm install cedana oci://registry-1.docker.io/cedana/cedana-helm -n cedana-syst
   --set enrollment.token=$ENROLLMENT_TOKEN
 ```
 
-`$ENROLLMENT_TOKEN` is the only value it needs, and comes from the Cedana UI ("Add a cluster
-or machine"). The install's notes say how to open the cluster's own UI and what to check. To
+`$ENROLLMENT_TOKEN` is the only value it needs, and comes from the Cedana UI (**Clusters**,
+**Add a cluster**). The install's notes say how to open the cluster's own UI and what to check. To
 install from this repo instead, clone it and give `./cedana-helm-charts/cedana-helm` as the chart.
 
 What most installs add:
@@ -29,20 +29,21 @@ What most installs add:
 | `-f cedana-helm/values-k3s.yaml` | on K3s |
 
 The token enrolls the cluster with Cedana Cloud, which is where the nodes get Cedana's images and
-binaries from, and lets your organization reach the cluster from your hosted Cedana URL; add
+binaries from, and lets your organization reach the cluster from the UI and API at its own address, such as `https://acme.cedana.ai`; add
 `--set enrollment.remoteControl=false` to keep it reachable only from inside the cluster.
 Checkpoint, restore, policies and the cluster's own UI and API work without Cedana Cloud being
-reachable, unless checkpoints are in Cedana's own storage (`cedana://`): nodes write and read that
+reachable, unless checkpoints are in Cedana Storage (`cedana://`): nodes write and read that
 directly in Cedana's bucket, over HTTPS, with a link for each file that Cedana Cloud signs. A new
 node also needs it, to pull Cedana's images.
 
 ### Airgapped clusters
 
 A cluster that can't reach Cedana Cloud runs without an enrollment token, from images copied into
-your own registry. Checkpoint, restore, policies and the local UI all work; your organization's
-hosted URL and `cedana://` storage don't.
+your own registry. Checkpoint, restore, policies and the local UI all work; the hosted UI
+and Cedana Storage (`cedana://`) don't.
 
-1. Write the values that name your copies:
+1. Get a released chart with `helm pull oci://registry-1.docker.io/cedana/cedana-helm --untar`, and write the values
+   that name your copies:
 
    ```yaml
    # airgapped.yaml
@@ -53,19 +54,18 @@ hosted URL and `cedana://` storage don't.
    ui: {image: {repository: registry.example.com/cedana/cedana-ui}}
    tools: {image: {repository: registry.example.com/alpine/k8s}}
    upgrades: {chart: oci://registry.example.com/cedana/cedana-helm}
-   # The plugins image with the GPU plugin in it. Its tag is the one helper.image has in the chart's
-   # values.yaml: a node's daemon and plugins must be of one release. Without GPUs, use
+   # The plugins image with the GPU plugin in it, at the tag a released chart has. Without GPUs, use
    # cedana-plugins and set plugins.gpu to none, or the nodes try to download the GPU plugin and
    # their setup fails.
-   plugins: {image: {repository: registry.example.com/cedana/cedana-plugins-gpu, tag: <helper.image.tag>}}
+   plugins: {image: {repository: registry.example.com/cedana/cedana-plugins-gpu}}
    checkpoint: {dir: s3://bucket/checkpoints}  # or any storage of your own
    ```
 
-2. On a machine with internet access, log in with an enrollment token (Cedana UI, "Add a cluster or machine"). One not
-   used to enroll a cluster lasts 7 days; create another for the next upgrade.
+2. On a machine with internet access, log in with an access key of the kind **Machine**, made in the Cedana UI
+   under **Settings**, **Access keys**.
 
    ```bash
-   docker login cloud.cedana.ai -u cedana --password-stdin <<<"$ENROLLMENT_TOKEN"
+   docker login cloud.cedana.ai -u cedana --password-stdin <<<"$ACCESS_KEY"
    ```
 
 3. Copy each image this lists into your registry, from `cloud.cedana.ai/cedana/<name>` at the same
@@ -209,10 +209,10 @@ do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRol
 
 - `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies, usage, logs and releases, and Token Factory's models, contracts, consumers, providers, rollouts and trainers. Part of the built-in `view` role.
 - `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, manage policies, manage Token Factory's models, contracts, consumers, rollouts and trainers, and chat with models. Part of `edit`.
-- `cedana-admin`: everything, including picking the nodes' release and Token Factory's providers, consumers' keys and captured calls. Part of `admin`.
+- `cedana-admin`: everything, including upgrading Cedana and Token Factory's providers, consumers' keys and captured calls. Part of `admin`.
 - `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
 
-People who reach the cluster from your hosted Cedana URL act in it as the user `cedana:<email>` in the
+People who reach the cluster at the organization's address act in it as the user `cedana:<email>` in the
 group `cedana:admins`. An access key made there acts as its person, or as the user `cedana:key:<name>`,
 in the group of its role: `cedana:admins`, `cedana:editors` or `cedana:viewers`. `enrollment.hostedRole`
 is the role the chart gives people, and the most it gives a key, in every
@@ -287,8 +287,7 @@ helm upgrade cedana oci://registry-1.docker.io/cedana/cedana-helm -n cedana-syst
 ```
 
 `--reset-then-reuse-values` keeps your values and takes the new chart's defaults for the rest;
-`--reuse-values` would keep the old chart's versions too. Values that name a version stay as well, such as an airgapped
-install's `plugins.image.tag`: set them to the new release's, or leave them out, in the same command. Where Argo CD or Flux keeps the install, change the
+`--reuse-values` would keep the old chart's versions too. Values that name a version stay as well: set them to the new release's, or leave them out, in the same command. Where Argo CD or Flux keeps the install, change the
 chart's version in Git: the UI shows the lines. From your own registry, copy the new release's images there
 first (the UI lists them), and the chart too, naming it with `upgrades.chart`.
 
@@ -304,25 +303,21 @@ helm install cedana oci://registry-1.docker.io/cedana/cedana-helm -n cedana-syst
 
 ### Usage
 
-See https://docs.cedana.ai/get-started/using-the-cedana-platform for usage instructions with the Cedana Platform!
-
-### Examples
-
-You can find samples on the Cedana Platform or check out the [cedana-samples](https://github.com/cedana/cedana-samples) for example spec files.
+The [Kubernetes quickstart](https://docs.cedana.ai/get-started/kubernetes) checkpoints and restores a first pod, and
+[Checkpoint and restore pods](https://docs.cedana.ai/kubernetes/pods) has the rest. More example specs are in
+[cedana-samples](https://github.com/cedana/cedana-samples).
 
 ### Security
 
-If you want to use our tools, but have specific security requirements reach out and let us know
-about it.
+- The helper is a privileged DaemonSet: it installs Cedana and what it needs on the host, and mounts a larger
+  `/dev/shm` there when asked to.
+- The spoke may read all pods, nodes and ReplicaSets, and create and delete pods, to list, restore and end them.
 
-- Daemonset requires privilege escalation for daemon container, and it updates the host directly with
-  required dependencies and our cedana-daemon application.
-- The spoke requires access to all pods to be able to list, checkpoint and restore them.
-- SHM configuration requires privileged access to modify host filesystem and mount points.
+Write to contact@cedana.ai with other requirements.
 
 ### Uninstallation
 
-To uninstall completely, simply run:
+To uninstall, first stop the pods that run under Cedana, which can't be stopped once it is gone, then run:
 
 ```bash
 helm uninstall cedana -n cedana-system
