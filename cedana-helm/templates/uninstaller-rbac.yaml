@@ -39,10 +39,12 @@ rules:
     resources: ["rolebindings"]
     resourceNames: [{{ printf "%s-uninstaller-rb" (include "cedana-helm.fullname" .) | quote }}]
     verbs: ["get", "patch"]
-  # The cluster's last upgrade, which the spoke keeps.
+  # The cluster's last upgrade and what checkpoints there were, which the spoke keeps.
   - apiGroups: [""]
     resources: ["configmaps"]
-    resourceNames: [{{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) | quote }}]
+    resourceNames:
+    - {{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) | quote }}
+    - {{ printf "%s-checkpoints" (include "cedana-helm.spokeName" .) | quote }}
     verbs: ["delete"]
   - apiGroups: ["batch"]
     resources: ["jobs"]

@@ -100,8 +100,8 @@ spec:
                 for ns in $(kubectl get namespaces -o jsonpath='{.items[*].metadata.name}'); do
                   kubectl -n "$ns" delete configmap {{ printf "%s-ca" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
                 done;
-                # The cluster's last upgrade, which the spoke keeps
-                kubectl -n "$POD_NAMESPACE" delete configmap {{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
+                # The cluster's last upgrade and what checkpoints there were, which the spoke keeps
+                kubectl -n "$POD_NAMESPACE" delete configmap {{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) }} {{ printf "%s-checkpoints" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
                 kubectl -n "$POD_NAMESPACE" delete jobs -l app.kubernetes.io/component=upgrade --ignore-not-found;
                 {{- if .Values.tokenFactory.enabled }}
                 kubectl -n "$POD_NAMESPACE" delete secret tokenfactory-keys --ignore-not-found;
