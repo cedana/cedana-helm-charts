@@ -208,7 +208,7 @@ Callers present a Kubernetes token, and RBAC on the API group `cedana.ai` decide
 do (`spoke.auth=none` turns the checks off). The chart installs these ClusterRoles:
 
 - `cedana-viewer`: read clusters, nodes, workloads, checkpoints, operations, policies, usage, logs and releases, and Token Factory's models, contracts, consumers, providers, rollouts and trainers. Part of the built-in `view` role.
-- `cedana-editor`: the above, plus checkpoint, restore, delete checkpoints and operations, manage policies, manage Token Factory's models, contracts, consumers, rollouts and trainers, and chat with models. Part of `edit`.
+- `cedana-editor`: the above, plus checkpoint, restore, deprecate and delete checkpoints, cancel operations, manage policies, manage Token Factory's models, contracts, consumers, rollouts and trainers, and chat with models. Part of `edit`.
 - `cedana-admin`: everything, including upgrading Cedana and Token Factory's providers, consumers' keys and captured calls. Part of `admin`.
 - `cedana-node`: lets the helper connect to the spoke; bound to the helper's ServiceAccount.
 
@@ -324,11 +324,13 @@ helm uninstall cedana -n cedana-system
 ```
 
 The uninstaller removes Cedana from the nodes and what the chart and the spoke created, the spoke's
-volume and so the cluster's history included. Checkpoints stay in their storage. So do your own
+volume and so the cluster's history included. It goes on for a few minutes after `helm uninstall` returns, on
+every node: one that is down then keeps Cedana's files. Checkpoints stay in their storage. So do your own
 resources and their definitions, `policies.cedana.ai` and, with Token Factory, `models.cedana.ai`,
 `contracts.cedana.ai`, `consumers.cedana.ai`, `providers.cedana.ai`, `rollouts.cedana.ai` and
-`trainers.cedana.ai`: `kubectl delete crd <name>` removes one with every resource of it. The namespace
-stays too; if you made it with `--create-namespace`, delete it with
+`trainers.cedana.ai`: `kubectl delete crd <name>` removes one with every resource of it. To install the
+chart again under another name or in another namespace, which Helm refuses while `policies.cedana.ai` is the
+earlier release's, add `--take-ownership` (Helm 3.17 or later). The namespace stays too; if you made it with `--create-namespace`, delete it with
 `kubectl delete namespace cedana-system`.
 
 An enrolled cluster also removes itself from Cedana Cloud first (a pre-delete hook runs
@@ -338,5 +340,5 @@ still succeeds; only a hook pod that cannot start within a minute (its image can
 fails the uninstall. `helm uninstall --no-hooks` then skips it, and the uninstaller too, which is
 also a hook: Cedana stays on the nodes, and the cluster has to be removed from Settings in the Cedana
 UI. If you keep the namespace, delete its Secret `cedana-registry-uninstall` too, which holds the
-enrollment token: Helm releases before 4 can leave it. A cluster that is gone without being uninstalled is removed
+enrollment token: the uninstall that failed left it. A cluster that is gone without being uninstalled is removed
 there too; installed again, it needs a new enrollment token.

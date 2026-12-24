@@ -26,14 +26,7 @@ spec:
         {{- include "cedana-helm.selectorLabels" . | nindent 8 }}
     spec:
       restartPolicy: Never
-      {{- $pull := .Values.imagePullSecrets | default list }}
-      {{- if .Values.imageRegistry }}
-      {{- $pull = append $pull (dict "name" (printf "%s-uninstall" (include "cedana-helm.registrySecretName" .))) }}
-      {{- end }}
-      {{- with $pull }}
-      imagePullSecrets:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "cedana-helm.uninstallPullSecrets" . | nindent 6 }}
       serviceAccountName: {{ include "cedana-helm.fullname" . }}-uninstaller-sa
       securityContext:
         runAsNonRoot: true
@@ -48,10 +41,10 @@ spec:
         - deregister
         - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
         {{- with .Values.enrollment.cloudURL }}
-        - --cloud={{ . }}
+        - {{ printf "--cloud=%v" . | quote }}
         {{- end }}
         {{- with .Values.cluster.id }}
-        - --cluster-id={{ . }}
+        - {{ printf "--cluster-id=%v" . | quote }}
         {{- end }}
         securityContext:
           allowPrivilegeEscalation: false

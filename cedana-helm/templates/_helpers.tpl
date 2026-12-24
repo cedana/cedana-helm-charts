@@ -148,6 +148,21 @@ imagePullSecrets:
 {{- end }}
 
 {{/*
+The pull secrets of what runs on helm uninstall. The login is a Secret of its own: Helm deletes the
+release's while the nodes may still have to pull, and an uninstall that was interrupted has already.
+*/}}
+{{- define "cedana-helm.uninstallPullSecrets" -}}
+{{- $secrets := .Values.imagePullSecrets | default list -}}
+{{- if .Values.imageRegistry -}}
+{{- $secrets = append $secrets (dict "name" (printf "%s-uninstall" (include "cedana-helm.registrySecretName" .))) -}}
+{{- end -}}
+{{- with $secrets }}
+imagePullSecrets:
+{{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{/*
 Changes with what the helper reads once, at its start, so that a change restarts it. Not a checksum of
 the ConfigMap, whose labels change with every chart version.
 */}}
