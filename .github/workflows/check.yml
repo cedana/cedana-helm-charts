@@ -33,7 +33,8 @@ jobs:
           for values in "--set enrollment.token=x" "--set imageRegistry=" \
               "-f cedana-helm/values-token-factory.yaml --set enrollment.token=x" \
               "-f cedana-helm/values-k3s.yaml --set enrollment.token=x" \
-              "--set enrollment.token=x --set checkpoint.dir=csx:// --set csx.nfs.path=/mnt/nfs"; do
+              "--set enrollment.token=x --set checkpoint.dir=csx:// --set csx.nfs.path=/mnt/nfs" \
+              "-f .github/free-text-values.yaml"; do
             echo "::group::$values"
             helm lint --strict cedana-helm -n cedana-system $values
             helm template cedana cedana-helm -n cedana-system $values > /dev/null
