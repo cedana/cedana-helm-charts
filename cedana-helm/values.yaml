@@ -14,7 +14,7 @@ config:
   clusterId:
   sqsQueueUrl:
 
-  # Specify the address to bind the daemon on (socket path for unix, host:port for tcp)
+  # Specify the address to bind the daemon on (socket path for unix, cid:port for vsock)
   #
   # For unix, the socket's directory is shared with the helper pods via hostPath,
   # so keep it in a dedicated directory.
@@ -24,8 +24,7 @@ config:
   # Specify the protocol to use for daemon service
   # Default: unix (uses no host port)
   # Options:
-  # - unix: Unix Socket
-  # - tcp: TCP socket (binds a port on the host network)
+  # - unix: Unix Socket, for root alone
   # - vsock: VSock for VM and hypervisor communication, useful for supporting VM based migrations
   protocol: unix
 
