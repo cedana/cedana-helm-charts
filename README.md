@@ -259,6 +259,16 @@ that runs `helm upgrade`, with the values this install has:
 3. It upgrades, and waits for every node that was up to be healthy on the new release. When no more nodes
    become healthy for 15 minutes, or 5 when a pod can't start, it rolls back.
 
+Checkpoints outlive upgrades. A release restores what the releases before it wrote, whatever version of
+Cedana's parts a workload was started with, as long as the format of each part of a checkpoint is one of
+the last five. Formats change now and then, not with every release. The release's own are the chart's
+annotation `cedana.ai/checkpoint-formats`. How many of the cluster's checkpoints a release can restore, and
+how many it makes too old, is said where you upgrade:
+
+- in the UI, before the upgrade, which asks for a yes if it loses checkpoints, and after it
+- in the notes of `helm upgrade`, and before one with `helm upgrade --dry-run=server`, by what the spoke keeps
+  in the ConfigMap `cedana-spoke-checkpoints`
+
 All values stay but those that hold a part of Cedana at a version of its own: its images' `tag` and
 `digest`, a `-test` repository, and the versions under `plugins` (`none` stays). `kubectl -n cedana-system
 get configmap cedana-spoke-upgrade -o yaml` shows how it goes, as the UI does.
