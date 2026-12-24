@@ -181,24 +181,31 @@ notes say it after an upgrade, and before one with --dry-run=server.
 {{- define "cedana-helm.checkpointNotes" -}}
 {{- $kept := lookup "v1" "ConfigMap" .Release.Namespace (printf "%s-checkpoints" (include "cedana-helm.spokeName" .)) -}}
 {{- if and .Release.IsUpgrade $kept -}}
-{{- $kept = index $kept.data "checkpoints.json" | fromJson -}}
+{{- $kept = get ($kept.data | default dict) "checkpoints.json" | default "{}" | fromJson -}}
 {{- $release := dict -}}
 {{- range splitList "," (index .Chart.Annotations "cedana.ai/checkpoint-formats") -}}
 {{- $_ := set $release (splitList "=" . | first) (splitList "=" . | last) -}}
 {{- end -}}
-{{- $can := 0 -}}{{- $expiring := 0 -}}{{- $lost := 0 -}}{{- $bytes := 0 -}}
+{{- $can := 0 -}}{{- $expiring := 0 -}}{{- $lost := 0 -}}{{- $bytes := 0 -}}{{- $newer := 0 -}}
 {{- range $kept.checkpoints -}}
 {{- $n := int64 .checkpoints -}}
 {{- $now := include "cedana-helm.restorability" (dict "checkpoint" .formats "release" $release) | int -}}
-{{- $was := include "cedana-helm.restorability" (dict "checkpoint" .formats "release" $kept.release) | int -}}
+{{- $was := include "cedana-helm.restorability" (dict "checkpoint" .formats "release" ($kept.release | default dict)) | int -}}
 {{- if or (eq $now 1) (eq $now 2) -}}{{- $can = add $can $n -}}{{- end -}}
 {{- if eq $now 2 -}}{{- $expiring = add $expiring $n -}}{{- end -}}
-{{- if and (gt $now 2) (or (eq $was 1) (eq $was 2)) -}}{{- $lost = add $lost $n -}}{{- $bytes = add $bytes (int64 .bytes) -}}{{- end -}}
+{{- if and (eq $now 3) (or (eq $was 1) (eq $was 2)) -}}{{- $newer = add $newer $n -}}{{- end -}}
+{{- if and (eq $now 4) (or (eq $was 1) (eq $was 2)) -}}{{- $lost = add $lost $n -}}{{- $bytes = add $bytes (int64 .bytes) -}}{{- end -}}
 {{- end -}}
 {{- if $lost }}
 
 WARNING: {{ $lost }} checkpoint{{ if ne (int $lost) 1 }}s{{ end }} ({{ divf $bytes 1073741824 | printf "%.1f" }} GiB) that the release before could restore {{ if eq (int $lost) 1 }}is{{ else }}are{{ end }} too old for this one.
-To restore from {{ if eq (int $lost) 1 }}it{{ else }}them{{ end }}, go back first: helm -n {{ .Release.Namespace }} rollback {{ .Release.Name }}
+Restore from {{ if eq (int $lost) 1 }}it{{ else }}them{{ end }} on that release. To go back to it: helm -n {{ .Release.Namespace }} rollback {{ .Release.Name }} REVISION
+(its number is in: helm -n {{ .Release.Namespace }} history {{ .Release.Name }})
+{{- end }}
+{{- if $newer }}
+
+WARNING: {{ $newer }} checkpoint{{ if ne (int $newer) 1 }}s were{{ else }} was{{ end }} written by a newer release than this one, which can't restore {{ if eq (int $newer) 1 }}it{{ else }}them{{ end }}.
+Upgrade again to restore from {{ if eq (int $newer) 1 }}it{{ else }}them{{ end }}.
 {{- end }}
 {{- if $can }}
 
