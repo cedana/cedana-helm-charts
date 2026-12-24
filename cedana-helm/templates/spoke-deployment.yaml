@@ -67,33 +67,33 @@ spec:
         - --service={{ include "cedana-helm.spokeName" . }}
         - --data-dir=/var/lib/cedana-spoke
         - --auth={{ .Values.spoke.auth }}
-        - --telemetry-max-size={{ .Values.spoke.telemetry.maxSize }}
+        - {{ printf "--telemetry-max-size=%v" .Values.spoke.telemetry.maxSize | quote }}
         # The release this install is of: the helper's cedana. A digest says nothing of a branch's tag.
         {{- with .Values.helper.image }}
         {{- if or (not .digest) (hasPrefix "v" .tag) }}
-        - --installed-release={{ .tag }}
+        - {{ printf "--installed-release=%v" .tag | quote }}
         {{- end }}
         {{- end }}
         {{- if .Values.upgrades.enabled }}
         - --upgrade-service-account={{ include "cedana-helm.upgraderName" . }}
         {{- end }}
-        - --upgrade-chart={{ .Values.upgrades.chart }}
+        - {{ printf "--upgrade-chart=%v" .Values.upgrades.chart | quote }}
         - --upgrade-image={{ include "cedana-helm.image" (list . .Values.tools.image) }}
         {{- with .Values.cluster.id }}
-        - --cluster-id={{ . }}
+        - {{ printf "--cluster-id=%v" . | quote }}
         {{- end }}
         {{- with .Values.cluster.name }}
-        - --cluster-name={{ . }}
+        - {{ printf "--cluster-name=%v" . | quote }}
         {{- end }}
-        - --checkpoint-dir={{ .Values.checkpoint.dir }}
+        - {{ printf "--checkpoint-dir=%v" .Values.checkpoint.dir | quote }}
         {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
         - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
         - --remote-control={{ .Values.enrollment.remoteControl }}
         {{- with .Values.enrollment.cloudURL }}
-        - --cloud={{ . }}
+        - {{ printf "--cloud=%v" . | quote }}
         {{- end }}
         {{- with .Values.enrollment.gateway }}
-        - --gateway={{ . }}
+        - {{ printf "--gateway=%v" . | quote }}
         {{- end }}
         {{- end }}
         {{- if .Values.spoke.persistence.enabled }}
@@ -103,38 +103,38 @@ spec:
         - --token-factory
         - --token-factory-gateway-url=http://switchyard.{{ $.Release.Namespace }}.svc:{{ .switchyard.service.port }}
         {{- with .switchyard.publicURL }}
-        - --token-factory-gateway-public-url={{ . }}
+        - {{ printf "--token-factory-gateway-public-url=%v" . | quote }}
         {{- end }}
         {{- with .switchyard.providers }}
         - --token-factory-providers={{ keys . | sortAlpha | join "," }}
         {{- end }}
         {{- with .auditSink }}
-        - --token-factory-audit-sink={{ . }}
+        - {{ printf "--token-factory-audit-sink=%v" . | quote }}
         {{- end }}
         {{- with .gpuHourPrice }}
-        - --token-factory-gpu-hour-price={{ . }}
+        - {{ printf "--token-factory-gpu-hour-price=%v" . | quote }}
         {{- end }}
         {{- with .capture.retentionDays }}
         - --token-factory-capture-retention={{ mul (int .) 24 }}h
         {{- end }}
         - --token-factory-isolate-models={{ .isolateModels }}
         {{- with .huggingface.endpoint }}
-        - --hf-endpoint={{ . }}
+        - {{ printf "--hf-endpoint=%v" . | quote }}
         {{- end }}
         {{- with .models.sharedDir }}
-        - --shared-models-dir={{ . }}
+        - {{ printf "--shared-models-dir=%v" . | quote }}
         {{- end }}
         {{- with .models.trainerStableIdDir }}
-        - --trainer-stable-id-dir={{ . }}
+        - {{ printf "--trainer-stable-id-dir=%v" . | quote }}
         {{- end }}
         {{- with .engines.sglang.image }}
-        - --sglang-image={{ . }}
+        - {{ printf "--sglang-image=%v" . | quote }}
         {{- end }}
         {{- with .engines.vllm.image }}
-        - --vllm-image={{ . }}
+        - {{ printf "--vllm-image=%v" . | quote }}
         {{- end }}
         {{- with .loopImage }}
-        - --token-factory-loop-image={{ . }}
+        - {{ printf "--token-factory-loop-image=%v" . | quote }}
         {{- end }}
         {{- end }}{{ end }}
         {{- with .Values.spoke.extraArgs }}
