@@ -19,14 +19,17 @@ metadata:
     helm.sh/hook-weight: "-2"
     helm.sh/resource-policy: keep
 rules:
-  - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["get", "list", "watch"]
   # The uninstaller removes itself: its DaemonSet, which owns the rest once it is done.
   - apiGroups: ["apps"]
     resources: ["daemonsets"]
     resourceNames: [{{ printf "%s-uninstaller" (include "cedana-helm.fullname" .) | quote }}]
-    verbs: ["get", "delete"]
+    verbs: ["get", "patch", "delete"]
+  {{- if .Values.imageRegistry }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ printf "%s-uninstall" (include "cedana-helm.registrySecretName" .) | quote }}]
+    verbs: ["get", "patch"]
+  {{- end }}
   - apiGroups: [""]
     resources: ["serviceaccounts"]
     resourceNames: [{{ printf "%s-uninstaller-sa" (include "cedana-helm.fullname" .) | quote }}]

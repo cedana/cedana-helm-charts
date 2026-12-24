@@ -359,9 +359,6 @@ spec:
           configMap:
             name: {{ include "cedana-helm.spokeName" . }}-ca
             optional: true
-        - name: varlog
-          hostPath:
-            path: /var/log
         - name: host-volume
           hostPath:
             path: /
