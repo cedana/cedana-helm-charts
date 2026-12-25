@@ -145,10 +145,13 @@ rules:
   resources: ["deployments"]
   resourceNames: [{{ include "cedana-helm.spokeName" . | quote }}]
   verbs: ["get"]
-# How the cluster's upgrade goes. The spoke makes it, not Helm.
+# How the cluster's upgrade goes, and what checkpoints there are to restore, for NOTES.txt. The spoke
+# makes them, not Helm.
 - apiGroups: [""]
   resources: ["configmaps"]
-  resourceNames: [{{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) | quote }}]
+  resourceNames:
+  - {{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) | quote }}
+  - {{ printf "%s-checkpoints" (include "cedana-helm.spokeName" .) | quote }}
   verbs: ["get", "update"]
 - apiGroups: ["batch"]
   resources: ["jobs"]

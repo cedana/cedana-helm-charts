@@ -1,0 +1,7 @@
+# What people write in values that take any text: none of it may break a manifest (check.yml)
+enrollment:
+  token: x
+cluster:
+  name: 'prod: EU #1 "main", {a}'
+checkpoint:
+  dir: /mnt/shared checkpoints

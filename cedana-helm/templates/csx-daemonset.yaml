@@ -25,9 +25,8 @@ spec:
         app.kubernetes.io/component: csx
         {{- include "cedana-helm.selectorLabels" . | nindent 8 }}
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-        checksum/csx-config: {{ include (print $.Template.BasePath "/csx-configmap.yaml") . | sha256sum }}
-        checksum/secrets: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        # Of its settings alone: a restart empties csx.tmpDir, whose checkpoints may not be on NFS yet
+        checksum/config: {{ .Values.csx | toJson | sha256sum }}
         {{- with .Values.csx.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

@@ -19,14 +19,17 @@ metadata:
     helm.sh/hook-weight: "-2"
     helm.sh/resource-policy: keep
 rules:
-  - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["get", "list", "watch"]
   # The uninstaller removes itself: its DaemonSet, which owns the rest once it is done.
   - apiGroups: ["apps"]
     resources: ["daemonsets"]
     resourceNames: [{{ printf "%s-uninstaller" (include "cedana-helm.fullname" .) | quote }}]
-    verbs: ["get", "delete"]
+    verbs: ["get", "patch", "delete"]
+  {{- if .Values.imageRegistry }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ printf "%s-uninstall" (include "cedana-helm.registrySecretName" .) | quote }}]
+    verbs: ["get", "patch"]
+  {{- end }}
   - apiGroups: [""]
     resources: ["serviceaccounts"]
     resourceNames: [{{ printf "%s-uninstaller-sa" (include "cedana-helm.fullname" .) | quote }}]
@@ -39,10 +42,12 @@ rules:
     resources: ["rolebindings"]
     resourceNames: [{{ printf "%s-uninstaller-rb" (include "cedana-helm.fullname" .) | quote }}]
     verbs: ["get", "patch"]
-  # The cluster's last upgrade, which the spoke keeps.
+  # The cluster's last upgrade and what checkpoints there were, which the spoke keeps.
   - apiGroups: [""]
     resources: ["configmaps"]
-    resourceNames: [{{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) | quote }}]
+    resourceNames:
+    - {{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) | quote }}
+    - {{ printf "%s-checkpoints" (include "cedana-helm.spokeName" .) | quote }}
     verbs: ["delete"]
   - apiGroups: ["batch"]
     resources: ["jobs"]

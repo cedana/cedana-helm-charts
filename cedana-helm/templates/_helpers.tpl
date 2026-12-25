@@ -148,6 +148,21 @@ imagePullSecrets:
 {{- end }}
 
 {{/*
+The pull secrets of what runs on helm uninstall. The login is a Secret of its own: Helm deletes the
+release's while the nodes may still have to pull, and an uninstall that was interrupted has already.
+*/}}
+{{- define "cedana-helm.uninstallPullSecrets" -}}
+{{- $secrets := .Values.imagePullSecrets | default list -}}
+{{- if .Values.imageRegistry -}}
+{{- $secrets = append $secrets (dict "name" (printf "%s-uninstall" (include "cedana-helm.registrySecretName" .))) -}}
+{{- end -}}
+{{- with $secrets }}
+imagePullSecrets:
+{{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{/*
 Changes with what the helper reads once, at its start, so that a change restarts it. Not a checksum of
 the ConfigMap, whose labels change with every chart version.
 */}}
@@ -155,4 +170,64 @@ the ConfigMap, whose labels change with every chart version.
 {{- with .Values -}}
 {{- list .daemon .checkpoint .gpu .criu .plugins .aws .host .helper.serviceAccount .csx.address | toJson | sha256sum -}}
 {{- end -}}
+{{- end }}
+
+{{/*
+How a release that writes the formats of .release judges a checkpoint of the formats of .checkpoint, as its
+worst part goes: 0 not known, 1 restorable, 2 expiring (in the oldest format it reads), 3 too new, 4 too old.
+The spoke judges the same way (cedana-propagator's internal/formats).
+*/}}
+{{- define "cedana-helm.restorability" -}}
+{{- $worst := 0 -}}
+{{- range $part, $format := .checkpoint -}}
+{{- $now := get $.release $part | int -}}
+{{- if $now -}}
+{{- $behind := sub $now (int $format) -}}
+{{- $worst = max $worst (ternary 4 (ternary 3 (ternary 2 1 (eq $behind 4)) (lt $behind 0)) (gt $behind 4)) -}}
+{{- end -}}
+{{- end -}}
+{{- $worst -}}
+{{- end }}
+
+{{/*
+What this release can restore of the checkpoints the cluster has, which the spoke keeps in a ConfigMap. The
+notes say it after an upgrade, and before one with --dry-run=server.
+*/}}
+{{- define "cedana-helm.checkpointNotes" -}}
+{{- $kept := lookup "v1" "ConfigMap" .Release.Namespace (printf "%s-checkpoints" (include "cedana-helm.spokeName" .)) -}}
+{{- if and .Release.IsUpgrade $kept -}}
+{{- $kept = get ($kept.data | default dict) "checkpoints.json" | default "{}" | fromJson -}}
+{{- $release := dict -}}
+{{- range splitList "," (index .Chart.Annotations "cedana.ai/checkpoint-formats") -}}
+{{- $_ := set $release (splitList "=" . | first) (splitList "=" . | last) -}}
+{{- end -}}
+{{- $can := 0 -}}{{- $expiring := 0 -}}{{- $lost := 0 -}}{{- $bytes := 0 -}}{{- $newer := 0 -}}
+{{- range $kept.checkpoints -}}
+{{- $n := int64 .checkpoints -}}
+{{- $now := include "cedana-helm.restorability" (dict "checkpoint" .formats "release" $release) | int -}}
+{{- $was := include "cedana-helm.restorability" (dict "checkpoint" .formats "release" ($kept.release | default dict)) | int -}}
+{{- if or (eq $now 1) (eq $now 2) -}}{{- $can = add $can $n -}}{{- end -}}
+{{- if eq $now 2 -}}{{- $expiring = add $expiring $n -}}{{- end -}}
+{{- if and (eq $now 3) (or (eq $was 1) (eq $was 2)) -}}{{- $newer = add $newer $n -}}{{- end -}}
+{{- if and (eq $now 4) (or (eq $was 1) (eq $was 2)) -}}{{- $lost = add $lost $n -}}{{- $bytes = add $bytes (int64 .bytes) -}}{{- end -}}
+{{- end -}}
+{{- if $lost }}
+
+WARNING: {{ $lost }} checkpoint{{ if ne (int $lost) 1 }}s{{ end }} ({{ divf $bytes 1073741824 | printf "%.1f" }} GiB) that the release before could restore {{ if eq (int $lost) 1 }}is{{ else }}are{{ end }} too old for this one.
+Restore from {{ if eq (int $lost) 1 }}it{{ else }}them{{ end }} on that release. To go back to it: helm -n {{ .Release.Namespace }} rollback {{ .Release.Name }} REVISION
+(its number is in: helm -n {{ .Release.Namespace }} history {{ .Release.Name }})
+{{- end }}
+{{- if $newer }}
+
+WARNING: {{ $newer }} checkpoint{{ if ne (int $newer) 1 }}s were{{ else }} was{{ end }} written by a newer release than this one, which can't restore {{ if eq (int $newer) 1 }}it{{ else }}them{{ end }}.
+Upgrade again to restore from {{ if eq (int $newer) 1 }}it{{ else }}them{{ end }}.
+{{- end }}
+{{- if $can }}
+
+This release can restore {{ $can }} of the cluster's checkpoints.
+{{- if $expiring }} {{ $expiring }} of them expire{{ if eq (int $expiring) 1 }}s{{ end }}: the next release that
+changes a format can't restore {{ if eq (int $expiring) 1 }}it{{ else }}them{{ end }}. Checkpoint those workloads again before that upgrade.
+{{- end }}
+{{- end }}
+{{- end }}
 {{- end }}
