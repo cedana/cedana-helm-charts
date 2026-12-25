@@ -274,7 +274,7 @@ spec:
                 configMapKeyRef:
                   name: cedana-config
                   key: profiling
-            - name: CEDANA_METRICS_ENABLED
+            - name: CEDANA_METRICS
               valueFrom:
                 configMapKeyRef:
                   name: cedana-config
