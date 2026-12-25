@@ -19,7 +19,8 @@ metadata:
     helm.sh/hook-weight: "-2"
     helm.sh/resource-policy: keep
 rules:
-  # The uninstaller removes itself: its DaemonSet, which owns the rest once it is done.
+  # The uninstaller removes itself: its DaemonSet, which owns the rest once it is done. To make one object
+  # another's takes the right to delete it, where the cluster enforces that (OwnerReferencesPermissionEnforcement).
   - apiGroups: ["apps"]
     resources: ["daemonsets"]
     resourceNames: [{{ printf "%s-uninstaller" (include "cedana-helm.fullname" .) | quote }}]
@@ -28,20 +29,20 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames: [{{ printf "%s-uninstall" (include "cedana-helm.registrySecretName" .) | quote }}]
-    verbs: ["get", "patch"]
+    verbs: ["get", "patch", "delete"]
   {{- end }}
   - apiGroups: [""]
     resources: ["serviceaccounts"]
     resourceNames: [{{ printf "%s-uninstaller-sa" (include "cedana-helm.fullname" .) | quote }}]
-    verbs: ["get", "patch"]
+    verbs: ["get", "patch", "delete"]
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["roles"]
     resourceNames: [{{ printf "%s-uninstaller-role" (include "cedana-helm.fullname" .) | quote }}]
-    verbs: ["get", "patch"]
+    verbs: ["get", "patch", "delete"]
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["rolebindings"]
     resourceNames: [{{ printf "%s-uninstaller-rb" (include "cedana-helm.fullname" .) | quote }}]
-    verbs: ["get", "patch"]
+    verbs: ["get", "patch", "delete"]
   # The cluster's last upgrade and what checkpoints there were, which the spoke keeps.
   - apiGroups: [""]
     resources: ["configmaps"]
@@ -83,7 +84,7 @@ rules:
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["clusterrolebindings"]
     resourceNames: [{{ printf "%s-uninstaller-crb" (include "cedana-helm.fullname" .) | quote }}]
-    verbs: ["get", "patch"]
+    verbs: ["get", "patch", "delete"]
   - apiGroups: [""]
     resources: ["configmaps"]
     resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]

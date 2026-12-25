@@ -5,15 +5,13 @@ Expand the name of the chart.
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
-{{/* Return the host directory of the daemon's unix socket, shared with the helper pods (empty for other protocols). */}}
+{{/* The directory of the daemon's socket on the host, shared with the helper's pods. */}}
 {{- define "cedana-helm.daemonSocketDir" -}}
-{{- if eq .Values.daemon.protocol "unix" -}}
 {{- $dir := dir .Values.daemon.address -}}
 {{- if or (not (isAbs .Values.daemon.address)) (eq $dir "/") -}}
-{{- fail (printf "daemon.address must be an absolute socket path in a dedicated directory when daemon.protocol is unix; got %q" .Values.daemon.address) -}}
+{{- fail (printf "daemon.address must be an absolute path in a directory of its own; got %q" .Values.daemon.address) -}}
 {{- end -}}
 {{- $dir -}}
-{{- end -}}
 {{- end }}
 
 {{/*

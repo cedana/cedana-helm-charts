@@ -41,15 +41,6 @@ jobs:
             echo "::endgroup::"
           done
 
-      # A value of an earlier chart fails the render with its new name, not ignored nor stopped by the schema.
-      - name: Check that moved values are named
-        run: |
-          set -euo pipefail
-          sed -n 's/^\([^#:]*\): \(.*\)/\1 \2/p' cedana-helm/moved-values.yaml | while read -r old new; do
-            out=$(helm template cedana cedana-helm --set enrollment.token=x --set "$old=1" 2>&1) || true
-            grep -qF "  $old -> $new" <<<"$out" || { echo "::error::$old: $out"; exit 1; }
-          done
-
   version:
     name: Version
     runs-on: ubuntu-latest

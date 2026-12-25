@@ -1,9 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "definitions": {
-    "moved": {
-      "description": "A value of an earlier chart. templates/validate.yaml fails the render on it, saying where it went (moved-values.yaml)."
-    },
     "image": {
       "type": "object",
       "additionalProperties": false,
@@ -11,8 +8,7 @@
         "repository": {"type": "string"},
         "tag": {"type": "string"},
         "digest": {"type": "string", "pattern": "^(sha256:[0-9a-f]{64})?$"},
-        "pullPolicy": {"type": "string", "enum": ["Always", "IfNotPresent", "Never"]},
-        "imagePullPolicy": {"$ref": "#/definitions/moved"}
+        "pullPolicy": {"type": "string", "enum": ["Always", "IfNotPresent", "Never"]}
       }
     },
     "size": {"type": "string", "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"},
@@ -116,7 +112,6 @@
       "additionalProperties": false,
       "properties": {
         "address": {"type": "string"},
-        "protocol": {"type": "string", "enum": ["unix", "tcp", "vsock"]},
         "logLevel": {"$ref": "#/definitions/logLevel"},
         "profiling": {"type": "boolean"},
         "metrics": {"type": "boolean"}
@@ -211,11 +206,7 @@
           "properties": {"enabled": {"type": "boolean"}, "size": {"type": "string"}, "storageClass": {"type": "string"}}
         },
         "telemetry": {"type": "object", "additionalProperties": false, "properties": {"maxSize": {"type": "string"}}},
-        "extraArgs": {"type": "array", "items": {"type": "string"}},
-        "enrollment": {"$ref": "#/definitions/moved"},
-        "clusterName": {"$ref": "#/definitions/moved"},
-        "clusterId": {"$ref": "#/definitions/moved"},
-        "storage": {"$ref": "#/definitions/moved"}
+        "extraArgs": {"type": "array", "items": {"type": "string"}}
       }
     },
     "ui": {
@@ -298,23 +289,7 @@
             "maxSurge": {"$ref": "#/definitions/intOrPercent"},
             "maxUnavailable": {"$ref": "#/definitions/intOrPercent"}
           }
-        },
-        "sockAddr": {"$ref": "#/definitions/moved"},
-        "enableMetrics": {"$ref": "#/definitions/moved"},
-        "nfsPath": {"$ref": "#/definitions/moved"},
-        "nfsPollInterval": {"$ref": "#/definitions/moved"},
-        "memoryCachePercent": {"$ref": "#/definitions/moved"},
-        "memoryCachePath": {"$ref": "#/definitions/moved"},
-        "localDiskCacheLimit": {"$ref": "#/definitions/moved"},
-        "localDiskCachePath": {"$ref": "#/definitions/moved"},
-        "tmpDirType": {"$ref": "#/definitions/moved"},
-        "tmpDirObjectLimit": {"$ref": "#/definitions/moved"},
-        "directIOBufSize": {"$ref": "#/definitions/moved"},
-        "directIOBufCount": {"$ref": "#/definitions/moved"},
-        "enableHugePages": {"$ref": "#/definitions/moved"},
-        "readTimeout": {"$ref": "#/definitions/moved"},
-        "writeTimeout": {"$ref": "#/definitions/moved"},
-        "initializationTimeout": {"$ref": "#/definitions/moved"}
+        }
       }
     },
     "tokenFactory": {
@@ -417,8 +392,7 @@
             "nodeSelector": {"$ref": "#/definitions/strings"},
             "tolerations": {"$ref": "#/definitions/tolerations"}
           }
-        },
-        "namespace": {"$ref": "#/definitions/moved"}
+        }
       }
     },
     "upgrades": {
@@ -445,19 +419,6 @@
       }
     },
     "dynamo": {"type": "object"},
-    "nvidiaDevicePlugin": {"type": "object"},
-    "uninstaller": {"$ref": "#/definitions/moved"},
-    "config": {"$ref": "#/definitions/moved"},
-    "hostConfig": {"$ref": "#/definitions/moved"},
-    "daemonHelper": {"$ref": "#/definitions/moved"},
-    "serviceAccount": {"$ref": "#/definitions/moved"},
-    "controllerManager": {"$ref": "#/definitions/moved"},
-    "dynamoWatcher": {"$ref": "#/definitions/moved"},
-    "kubernetesClusterDomain": {"$ref": "#/definitions/moved"},
-    "metricsService": {"$ref": "#/definitions/moved"},
-    "clusterMetrics": {"$ref": "#/definitions/moved"},
-    "prometheus": {"$ref": "#/definitions/moved"},
-    "vector": {"$ref": "#/definitions/moved"},
-    "dcgm-exporter": {"$ref": "#/definitions/moved"}
+    "nvidiaDevicePlugin": {"type": "object"}
   }
 }

@@ -70,10 +70,8 @@ spec:
             - name: spoke-ca
               mountPath: /etc/cedana-spoke
               readOnly: true
-            {{- with include "cedana-helm.daemonSocketDir" . }}
             - name: daemon-socket
-              mountPath: {{ . }}
-            {{- end }}
+              mountPath: {{ include "cedana-helm.daemonSocketDir" . }}
           command: ["/bin/sh", "-c"]
           args: ["cedana k8s setup"]
           {{- with .Values.helper.resources }}
@@ -113,11 +111,9 @@ spec:
                 configMapKeyRef:
                   name: cedana-config
                   key: address
-            - name: CEDANA_PROTOCOL
-              valueFrom: 
-                configMapKeyRef:
-                  name: cedana-config
-                  key: protocol
+            # What a user of the node runs goes through Kubernetes
+            - name: CEDANA_ALLOW_USERS
+              value: "false"
             - name: CEDANA_CHECKPOINT_DIR
               valueFrom:
                 configMapKeyRef:
@@ -278,7 +274,7 @@ spec:
                 configMapKeyRef:
                   name: cedana-config
                   key: profiling
-            - name: CEDANA_METRICS_ENABLED
+            - name: CEDANA_METRICS
               valueFrom:
                 configMapKeyRef:
                   name: cedana-config
@@ -366,9 +362,7 @@ spec:
           hostPath:
             path: /var/lib/cedana/plugins
             type: DirectoryOrCreate
-        {{- with include "cedana-helm.daemonSocketDir" . }}
         - name: daemon-socket
           hostPath:
-            path: {{ . }}
+            path: {{ include "cedana-helm.daemonSocketDir" . }}
             type: DirectoryOrCreate
-        {{- end }}

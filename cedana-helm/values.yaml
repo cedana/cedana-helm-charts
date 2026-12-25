@@ -1,7 +1,6 @@
 # Every value of this chart, by section. Sections named after a part of the cedana daemon's
 # configuration (daemon, checkpoint, gpu, criu, plugins, aws) are what it runs with on every node.
-# Sizes are Kubernetes quantities (512Mi, 8Gi). values.schema.json rejects a value that isn't here,
-# and moved-values.yaml says where one from an earlier chart went.
+# Sizes are Kubernetes quantities (512Mi, 8Gi). values.schema.json rejects a value that isn't here.
 #
 # https://docs.cedana.ai/reference/helm-values is made from this file: the comment above a value begins
 # with its name, and is what the page says of it. A page of the docs is linked by its address.
@@ -135,11 +134,9 @@ criu:
 
 # daemon is the cedana daemon the helper runs on every node.
 daemon:
-  # address is what the daemon listens on: a socket path for `unix`, `<host>:<port>` for `tcp`. The socket's
-  # directory is shared with the helper's pods, so keep it a dedicated one.
+  # address is the path of the socket that the daemon listens on, which only root can open. Its directory
+  # is shared with the helper's pods, so keep it a dedicated one.
   address: /run/cedana/cedana.sock
-  # protocol is `unix`, `tcp` (binds a port of the node) or `vsock` (for virtual machines).
-  protocol: unix
   # logLevel is `trace`, `debug`, `info`, `warn` or `error`.
   logLevel: info
   # profiling shows where the time went in the output of a `cedana` command run on the node. It is
