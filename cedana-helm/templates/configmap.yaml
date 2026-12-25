@@ -9,7 +9,6 @@ metadata:
     heritage: "{{ .Release.Service }}"
 data:
   address: "{{ .Values.daemon.address }}"
-  protocol: "{{ .Values.daemon.protocol }}"
   checkpoint-dir: "{{ .Values.checkpoint.dir }}"
   checkpoint-streams: "{{ .Values.checkpoint.streams }}"
   checkpoint-stream-memory-limit: "{{ include "cedana-helm.mebibytes" .Values.checkpoint.streamMemoryLimit }}"

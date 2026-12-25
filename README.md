@@ -136,14 +136,6 @@ the spoke uses for gated repos.
 A value the chart doesn't have, or of the wrong type, fails the install with its path
 (`values.schema.json`). Sizes are Kubernetes quantities, such as `512Mi` or `8Gi`.
 
-#### Values from an earlier chart
-
-The sections above replace `config`, `hostConfig`, `daemonHelper` and `controllerManager`. Given an
-earlier chart's values, the chart fails and names where each one went; none is ignored
-([`moved-values.yaml`](cedana-helm/moved-values.yaml) lists them). `helm get values cedana -n
-cedana-system` shows what an installed release was given: write those under their new names and
-upgrade with them, without `--reuse-values`.
-
 #### CRIU Device Plugins
 
 The CRIU `nvidia-dev` and `infiniband` plugins are installed on every node by default.
