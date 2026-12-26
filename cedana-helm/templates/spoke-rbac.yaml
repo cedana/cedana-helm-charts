@@ -57,6 +57,10 @@ rules:
 - apiGroups: ["authorization.k8s.io"]
   resources: ["subjectaccessreviews"]
   verbs: ["create"]
+# A Dynamo worker restored from a checkpoint is registered with its frontend again.
+- apiGroups: ["nvidia.com"]
+  resources: ["dynamoworkermetadatas"]
+  verbs: ["get", "create"]
 {{- if .Values.tokenFactory.enabled }}
 # Token Factory: its resources, which it reconciles and writes for its API.
 - apiGroups: ["cedana.ai"]
