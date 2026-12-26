@@ -111,9 +111,6 @@ spec:
                 configMapKeyRef:
                   name: cedana-config
                   key: address
-            # What a user of the node runs goes through Kubernetes
-            - name: CEDANA_ALLOW_USERS
-              value: "false"
             - name: CEDANA_CHECKPOINT_DIR
               valueFrom:
                 configMapKeyRef:
