@@ -5,6 +5,7 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - main
+      - "feature/**" # PRs stacked on a ticket's branch
   workflow_dispatch:
 
 concurrency:

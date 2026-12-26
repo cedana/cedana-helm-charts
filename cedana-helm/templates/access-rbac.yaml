@@ -1,0 +1,161 @@
+# Who may use the spoke's API, by Kubernetes RBAC on the API group cedana.ai. Policies and Token
+# Factory's models, contracts, consumers, providers, rollouts and trainers are real resources (so the
+# same rule covers kubectl and the API); the rest are names. The names are fixed: they are the
+# documented interface. viewer, editor and admin aggregate into the built-in view, edit and admin
+# roles.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cedana-viewer
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+rules:
+- apiGroups: ["cedana.ai"]
+  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage", "logs", "releases",
+    "models", "contracts", "consumers", "providers", "rollouts", "trainers"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cedana-editor
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+rules:
+- apiGroups: ["cedana.ai"]
+  resources: ["clusters", "nodes", "workloads", "checkpoints", "operations", "policies", "usage", "logs", "releases",
+    "models", "contracts", "consumers", "providers", "rollouts", "trainers"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["cedana.ai"]
+  resources: ["checkpoints", "restores"]
+  verbs: ["create"]
+- apiGroups: ["cedana.ai"]
+  resources: ["checkpoints", "operations"]
+  verbs: ["delete"]
+- apiGroups: ["cedana.ai"]
+  resources: ["checkpoints"]
+  verbs: ["update"]
+- apiGroups: ["cedana.ai"]
+  resources: ["policies"]
+  verbs: ["create", "update", "patch", "delete"]
+# Token Factory. Providers (spend and data-class approvals), consumers' keys and captured traces
+# are the admin's.
+- apiGroups: ["cedana.ai"]
+  resources: ["models", "contracts", "consumers", "rollouts", "trainers"]
+  verbs: ["create", "update", "patch", "delete"]
+- apiGroups: ["cedana.ai"]
+  resources: ["models/chat"]
+  verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cedana-admin
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+rules:
+# Everything, including upgrading Cedana (update releases).
+- apiGroups: ["cedana.ai"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+{{- $hosted := .Values.enrollment.hostedRole }}
+{{- if ne $hosted "none" }}
+{{- /* Each group's own role, or hostedRole where that is less */}}
+{{- $roles := list "viewer" "editor" "admin" }}
+{{- $most := get (dict "viewer" 0 "editor" 1 "admin" 2) $hosted | int }}
+{{- $groups := dict }}
+{{- range $i, $role := $roles }}
+{{- $given := index $roles (min $i $most) }}
+{{- $_ := set $groups $given (append (get $groups $given | default list) (printf "cedana:%ss" $role)) }}
+{{- end }}
+{{- range $role, $of := $groups }}
+# The organization's people (cedana:admins) and its access keys, through the gateway. A binding's role
+# can't change, so its name has the role.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cedana-hosted-{{ $role }}
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cedana-{{ $role }}
+subjects:
+{{- range $of }}
+- kind: Group
+  apiGroup: rbac.authorization.k8s.io
+  name: {{ . }}
+{{- end }}
+---
+{{- end }}
+{{- end }}
+{{- if .Values.enrollment.support }}
+# Cedana Engineering, through the gateway with a support token: read only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cedana-support
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cedana-viewer
+subjects:
+- kind: Group
+  apiGroup: rbac.authorization.k8s.io
+  name: cedana:support
+---
+{{- end }}
+# The helper on each node connects to the spoke as its node.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cedana-node
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+rules:
+- apiGroups: ["cedana.ai"]
+  resources: ["nodes/connect"]
+  verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cedana-node
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cedana-node
+subjects:
+- kind: ServiceAccount
+  name: {{ .Values.helper.serviceAccount.name }}
+  namespace: {{ .Release.Namespace }}

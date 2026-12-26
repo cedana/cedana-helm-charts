@@ -1,0 +1,182 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+rules:
+# create: a restore starts a pod. delete: cancelling a restore removes the pod it started.
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "watch", "create", "delete"]
+# patch: a node is labelled cedana.ai/ready once its daemon connects.
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs: ["get", "list", "watch", "patch"]
+- apiGroups: [""]
+  resources: ["namespaces"]
+  verbs: ["get", "list"]
+# The spoke publishes its CA in a ConfigMap of every namespace, as Kubernetes does with
+# kube-root-ca.crt: the helpers mount it, and so can any pod that calls the spoke over TLS.
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["create"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]
+  verbs: ["get", "update"]
+- apiGroups: ["apps"]
+  resources: ["replicasets"]
+  verbs: ["get", "list", "watch"]
+# Policies are resources on the cluster; the spoke runs them and writes the ones made through its API.
+- apiGroups: ["cedana.ai"]
+  resources: ["policies"]
+  verbs: ["get", "list", "watch", "create", "update", "delete"]
+# The spoke puts its CA into the webhook the API server calls it through.
+- apiGroups: ["admissionregistration.k8s.io"]
+  resources: ["mutatingwebhookconfigurations"]
+  resourceNames: [{{ include "cedana-helm.spokeName" . | quote }}]
+  verbs: ["get", "update"]
+# Callers' tokens and what they may do are checked with the cluster's own auth and RBAC.
+- apiGroups: ["authentication.k8s.io"]
+  resources: ["tokenreviews"]
+  verbs: ["create"]
+- apiGroups: ["authorization.k8s.io"]
+  resources: ["subjectaccessreviews"]
+  verbs: ["create"]
+{{- if .Values.tokenFactory.enabled }}
+# Token Factory: its resources, which it reconciles and writes for its API.
+- apiGroups: ["cedana.ai"]
+  resources: ["models", "models/status", "contracts", "contracts/status", "consumers", "providers", "rollouts", "rollouts/status", "trainers", "trainers/status"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+# It applies their definitions at startup. Create can't be narrowed by name.
+- apiGroups: ["apiextensions.k8s.io"]
+  resources: ["customresourcedefinitions"]
+  resourceNames: ["models.cedana.ai", "contracts.cedana.ai", "consumers.cedana.ai", "providers.cedana.ai", "rollouts.cedana.ai", "trainers.cedana.ai"]
+  verbs: ["get", "patch"]
+- apiGroups: ["apiextensions.k8s.io"]
+  resources: ["customresourcedefinitions"]
+  verbs: ["create"]
+# The models it serves, through the Dynamo operator.
+- apiGroups: ["nvidia.com"]
+  resources: ["dynamographdeployments"]
+  verbs: ["get", "list", "watch", "create", "patch"]
+# A worker on a contracted Trainer's node is marked first to go on a scale-down
+# (pod-deletion-cost).
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["patch"]
+# An improvement loop's held-out gate tasks, read once per request (no watch).
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get"]
+# The Infrastructure page: volumes of the spoke, Cedana and the models.
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["list"]
+- apiGroups: ["events.k8s.io"]
+  resources: ["events"]
+  verbs: ["create", "patch"]
+# One per model: only Switchyard may reach its frontend. One per Trainer: only the spoke.
+- apiGroups: ["networking.k8s.io"]
+  resources: ["networkpolicies"]
+  verbs: ["create", "patch"]
+# One Deployment and Service per Trainer, and a loop runner's Deployment, applied server-side.
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["create", "patch"]
+- apiGroups: [""]
+  resources: ["services"]
+  verbs: ["create", "patch"]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "cedana-helm.spokeName" . }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "cedana-helm.spokeName" . }}
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+rules:
+# What this install was given, which Helm keeps in a Secret, and what installed it: Settings shows both,
+# without any secret, and an upgrade keeps them. A Secret's name can't be narrowed: it changes with
+# each revision.
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get", "list"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  resourceNames: [{{ include "cedana-helm.spokeName" . | quote }}]
+  verbs: ["get"]
+# How the cluster's upgrade goes, and what checkpoints there are to restore, for NOTES.txt. The spoke
+# makes them, not Helm.
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames:
+  - {{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) | quote }}
+  - {{ printf "%s-checkpoints" (include "cedana-helm.spokeName" .) | quote }}
+  verbs: ["get", "update"]
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["list"{{ if .Values.upgrades.enabled }}, "create"{{ end }}]
+{{- if .Values.tokenFactory.enabled }}
+# Token Factory keeps its API keys here, and each improvement loop runner's key, code, state volume and
+# Deployment.
+- apiGroups: [""]
+  resources: ["secrets", "configmaps", "persistentvolumeclaims"]
+  verbs: ["create", "patch", "delete"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["list", "delete"]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "cedana-helm.spokeName" . }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "cedana-helm.spokeName" . }}
+  namespace: {{ .Release.Namespace }}

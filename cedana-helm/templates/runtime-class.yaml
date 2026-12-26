@@ -3,8 +3,7 @@ kind: RuntimeClass
 metadata:
   name: cedana
 handler: cedana
-{{- if .Values.controllerManager.taintNodes }}
+# Only onto nodes the spoke has labelled ready: those whose cedana daemon is connected.
 scheduling:
   nodeSelector:
-    cedana.ai/ready: "true"
-{{- end }}
+    {{- toYaml (merge (dict "cedana.ai/ready" "true") (.Values.helper.nodeSelector | default dict)) | nindent 4 }}

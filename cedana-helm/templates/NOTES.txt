@@ -1,0 +1,45 @@
+{{- $ns := .Release.Namespace -}}
+{{ if .Release.IsUpgrade }}Upgraded to{{ else }}Installed{{ end }} Cedana {{ .Values.helper.image.tag }} in the namespace {{ $ns }}.
+
+The spoke comes up first, then each node is set up, which takes a few minutes the first time. Nodes that
+are ready:
+
+  kubectl get nodes -l cedana.ai/ready=true
+{{- if .Values.ui.enabled }}
+
+Open the UI:
+
+  kubectl -n {{ $ns }} port-forward svc/{{ include "cedana-helm.uiName" . }} 3000:80
+{{- if .Values.ui.ingress.enabled }}
+  (or {{ if .Values.ui.ingress.tlsSecret }}https{{ else }}http{{ end }}://{{ .Values.ui.ingress.host }}, through the ingress)
+{{- end }}
+
+then http://localhost:3000. Sign in with a token of any ServiceAccount; its RBAC decides what it may do
+(cedana-viewer, cedana-editor or cedana-admin). For one that may do everything:
+
+  kubectl -n {{ $ns }} create serviceaccount cedana-ui-admin
+  kubectl create clusterrolebinding cedana-ui-admin --clusterrole=cedana-admin --serviceaccount={{ $ns }}:cedana-ui-admin
+  kubectl -n {{ $ns }} create token cedana-ui-admin
+{{- end }}
+{{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
+
+The cluster enrolls with Cedana Cloud and shows up{{ with .Values.cluster.name }} as {{ . }}{{ end }} in the organization's hosted Cedana UI,
+under Clusters{{ if not .Values.enrollment.remoteControl }} (listed only: enrollment.remoteControl is off){{ end }}. If it doesn't, the spoke says why:
+
+  kubectl -n {{ $ns }} logs deploy/{{ include "cedana-helm.spokeName" . }}
+{{- else }}
+
+The cluster is not enrolled with Cedana Cloud, so the hosted Cedana UI doesn't list it.
+{{- end }}
+{{- include "cedana-helm.checkpointNotes" . }}
+
+To make a pod checkpointable, give it runtimeClassName: cedana.
+{{- if hasPrefix "/" .Values.checkpoint.dir }}
+
+Checkpoints are kept in {{ .Values.checkpoint.dir }} on each node. Unless that is on a filesystem the nodes share, a
+checkpoint restores only on the node that took it: set checkpoint.dir to storage every node reaches.
+{{- end }}
+{{- if eq .Values.spoke.auth "none" }}
+
+WARNING: spoke.auth is none: anyone who reaches the spoke may do anything.
+{{- end }}

@@ -1,4 +1,5 @@
-{{- if .Values.enginePrepull.images }}
+{{- if .Values.tokenFactory.enabled }}
+{{- if .Values.tokenFactory.enginePrepull.images }}
 # Pre-pulls engine images onto GPU nodes; each image is an init container that exits at once.
 apiVersion: apps/v1
 kind: DaemonSet
@@ -15,7 +16,8 @@ spec:
       labels:
         app.kubernetes.io/name: cedana-engine-prepull
     spec:
-      {{- with .Values.enginePrepull.nodeSelector }}
+      {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
+      {{- with .Values.tokenFactory.enginePrepull.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- else }}
@@ -27,12 +29,12 @@ spec:
                   - key: nvidia.com/gpu.product
                     operator: Exists
       {{- end }}
-      {{- with .Values.enginePrepull.tolerations }}
+      {{- with .Values.tokenFactory.enginePrepull.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        {{- range $i, $image := .Values.enginePrepull.images }}
+        {{- range $i, $image := .Values.tokenFactory.enginePrepull.images }}
         - name: pull-{{ $i }}
           image: {{ $image }}
           command: ["true"]
@@ -44,4 +46,5 @@ spec:
           image: registry.k8s.io/pause:3.10
           resources:
             requests: { cpu: 1m, memory: 8Mi }
+{{- end }}
 {{- end }}

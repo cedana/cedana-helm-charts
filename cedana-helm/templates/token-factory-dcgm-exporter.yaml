@@ -1,9 +1,10 @@
-{{- with .Values.observability.dcgmExporter }}{{ if .enabled }}
+{{- if .Values.tokenFactory.enabled }}
+{{- with .Values.tokenFactory.dcgmExporter }}{{ if .enabled }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: tokenfactory-dcgm-exporter
-  labels: {{- include "cedana-token-factory.labels" $ | nindent 4 }}
+  labels: {{- include "cedana-helm.labels" $ | nindent 4 }}
 spec:
   selector:
     matchLabels:
@@ -12,10 +13,10 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "cedana-token-factory.labels" $ | nindent 8 }}
+        {{- include "cedana-helm.labels" $ | nindent 8 }}
         app.kubernetes.io/name: dcgm-exporter
     spec:
-      {{- include "cedana-token-factory.imagePullSecrets" $ | nindent 6 }}
+      {{- include "cedana-helm.imagePullSecrets" $ | nindent 6 }}
       {{- with .nodeSelector }}
       nodeSelector: {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -31,8 +32,8 @@ spec:
       {{- end }}
       containers:
         - name: dcgm-exporter
-          image: {{ include "cedana-token-factory.image" (list $ .image) }}
-          imagePullPolicy: {{ .image.imagePullPolicy }}
+          image: {{ include "cedana-helm.image" (list $ .image) }}
+          imagePullPolicy: {{ .image.pullPolicy }}
           env:
             # Every GPU on the node, without requesting any from the device plugin.
             - {name: NVIDIA_VISIBLE_DEVICES, value: all}
@@ -56,3 +57,4 @@ spec:
         - name: pod-resources
           hostPath: {path: /var/lib/kubelet/pod-resources}
 {{- end }}{{ end }}
+{{- end }}

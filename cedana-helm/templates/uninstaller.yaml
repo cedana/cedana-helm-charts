@@ -21,14 +21,19 @@ spec:
         app.kubernetes.io/component: uninstaller
 {{- include "cedana-helm.selectorLabels" . | nindent 8 }}
     spec:
-      {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
+      {{- include "cedana-helm.uninstallPullSecrets" . | nindent 6 }}
       serviceAccountName: {{ include "cedana-helm.fullname" . }}-uninstaller-sa
       hostPID: true
       hostIPC: true
+      # Everywhere the helper may have been
+      {{- with .Values.helper.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       initContainers:
         - name: uninstaller
-          image: {{ include "cedana-helm.image" (list $ .Values.daemonHelper.image) }}
-          imagePullPolicy: {{ .Values.daemonHelper.image.imagePullPolicy }}
+          image: {{ include "cedana-helm.image" (list $ .Values.helper.image) }}
+          imagePullPolicy: {{ .Values.helper.image.pullPolicy }}
           securityContext:
             privileged: true
             allowPrivilegeEscalation: true
@@ -38,10 +43,10 @@ spec:
               readOnly: false
           command: ["/bin/sh", "-c"]
           args: ["cedana k8s destroy"]
-        {{- if eq .Values.config.checkpointDir "csx://" }}
+        {{- if eq .Values.checkpoint.dir "csx://" }}
         - name: csx-uninstaller
           image: {{ include "cedana-helm.image" (list $ .Values.csx.image) }}
-          imagePullPolicy: {{ .Values.csx.image.imagePullPolicy }}
+          imagePullPolicy: {{ .Values.csx.image.pullPolicy }}
           securityContext:
             privileged: true
             allowPrivilegeEscalation: true
@@ -53,47 +58,65 @@ spec:
           args: ["scripts/uninstall-k8s.sh"]
         {{- end }}
       volumes:
-        - name: varlog
-          hostPath:
-            path: /var/log
         - name: host-volume
           hostPath:
             path: /
       containers:
         - name: cleanup
-          image: alpine/k8s:1.34.0
+          image: {{ include "cedana-helm.image" (list $ .Values.tools.image) }}
+          imagePullPolicy: {{ .Values.tools.image.pullPolicy }}
           command: ["/bin/sh", "-c"]
           args:
             - |
-              SELECTOR="app.kubernetes.io/component=uninstaller";
+              DS={{ include "cedana-helm.fullname" . }}-uninstaller;
               POD_NAME=$(hostname);
-              echo "Waiting for all DaemonSet pods to be Ready...";
+              ds() { kubectl -n "$POD_NAMESPACE" get daemonset "$DS" -o jsonpath="$1"; }
+              # By the DaemonSet's count: with thousands of nodes, each pod can't list them all. A node that
+              # is down is never done, nor one Cedana can't run on.
+              echo "Waiting for every node to be cleaned, or for none more to be in 5 minutes";
+              last=0; since=$(date +%s);
               while true; do
-                PODS_WITH_INIT=$(kubectl get pods -l $SELECTOR -n $POD_NAMESPACE -o json | jq '[.items[] | select(.status.initContainerStatuses[]? | select(.name=="uninstaller" and (.state.running != null or .state.waiting != null or .state.terminated != null)))] | length')
-                READY_PODS=$(kubectl get pods -l $SELECTOR -n $POD_NAMESPACE -o json | jq '[.items[] | select(.status.phase=="Running" and ([.status.conditions[]? | select(.type=="Ready" and .status=="True") ] | length) > 0)] | length')
-                if [ "$READY_PODS" -eq "$PODS_WITH_INIT" ] && [ "$PODS_WITH_INIT" -gt 0 ]; then
-                  break
-                fi
-                echo "Not all pods ready yet. Pods with init: $PODS_WITH_INIT, Ready Pods: $READY_PODS";
-                sleep 2;
+                set -- $(ds '{.status.numberReady} {.status.desiredNumberScheduled}');
+                if [ "${2:-0}" -gt 0 ] && [ "$1" -ge "$2" ]; then break; fi;
+                if [ "${1:-0}" -ne "$last" ]; then last=${1:-0}; since=$(date +%s); fi;
+                if [ $(($(date +%s) - since)) -ge 300 ]; then break; fi;
+                echo "Cleaned: ${1:-0} of ${2:-?} nodes";
+                sleep $((3 + RANDOM % 5));
               done;
 
-              # Small sleep to avoid races after all are ready
-              sleep 2
-
-              echo "All pods are ready. Determining leader...";
-              LEADER=$(kubectl get pods -l $SELECTOR -n $POD_NAMESPACE --sort-by=.metadata.name -o jsonpath='{.items[0].metadata.name}')
-              echo "Leader determined: $LEADER"
-              echo "Current pod: $POD_NAME"
+              # One of them cleans up the cluster: the last to put its name on the DaemonSet, of those that
+              # found none on it
+              kubectl -n "$POD_NAMESPACE" annotate daemonset "$DS" cedana.ai/uninstaller="$POD_NAME" 2>/dev/null;
+              sleep 5;
+              LEADER=$(ds '{.metadata.annotations.cedana\.ai/uninstaller}');
 
               if [ "$POD_NAME" = "$LEADER" ]; then
                 echo "I am the leader ($POD_NAME)";
                 echo "Removing the cedana.ai/ready label from all nodes";
                 kubectl label nodes --all cedana.ai/ready-;
-                echo "Removing the P/D disagg webhook";
-                kubectl delete mutatingwebhookconfiguration cedana-pd-disagg --ignore-not-found;
-                echo "Deleting the namespace ($POD_NAMESPACE)...";
-                kubectl delete namespace $POD_NAMESPACE --wait=true;
+                echo "Removing the spoke's CA from every namespace";
+                for ns in $(kubectl get namespaces -o jsonpath='{.items[*].metadata.name}'); do
+                  kubectl -n "$ns" delete configmap {{ printf "%s-ca" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
+                done;
+                # The cluster's last upgrade and what checkpoints there were, which the spoke keeps
+                kubectl -n "$POD_NAMESPACE" delete configmap {{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) }} {{ printf "%s-checkpoints" (include "cedana-helm.spokeName" .) }} --ignore-not-found;
+                kubectl -n "$POD_NAMESPACE" delete jobs -l app.kubernetes.io/component=upgrade --ignore-not-found;
+                {{- if .Values.tokenFactory.enabled }}
+                kubectl -n "$POD_NAMESPACE" delete secret tokenfactory-keys --ignore-not-found;
+                {{- end }}
+                # The namespace isn't the chart's, so it stays. Helm keeps the uninstaller's own
+                # objects; each plain delete would revoke the permission the next needs, so they
+                # are made dependents of its ClusterRole and DaemonSet, deleted last.
+                echo "Removing the uninstaller";
+                owner() { printf '{"metadata":{"ownerReferences":[{"apiVersion":"%s","kind":"%s","name":"%s","uid":"%s"}]}}' "$1" "$2" "$3" "$4"; }
+                CR_UID=$(kubectl get clusterrole "$DS-clusterrole" -o jsonpath='{.metadata.uid}');
+                DS_UID=$(kubectl -n "$POD_NAMESPACE" get daemonset "$DS" -o jsonpath='{.metadata.uid}');
+                kubectl patch clusterrolebinding "$DS-crb" --type merge -p "$(owner rbac.authorization.k8s.io/v1 ClusterRole "$DS-clusterrole" "$CR_UID")";
+                for obj in {{ if .Values.imageRegistry }}"secret/{{ include "cedana-helm.registrySecretName" . }}-uninstall" {{ end }}"serviceaccount/$DS-sa" "role/$DS-role" "rolebinding/$DS-rb"; do
+                  kubectl -n "$POD_NAMESPACE" patch "$obj" --type merge -p "$(owner apps/v1 DaemonSet "$DS" "$DS_UID")";
+                done;
+                kubectl delete clusterrole "$DS-clusterrole";
+                kubectl -n "$POD_NAMESPACE" delete daemonset "$DS" --wait=false;
               else
                 echo "Not the leader ($POD_NAME), exiting.";
               fi

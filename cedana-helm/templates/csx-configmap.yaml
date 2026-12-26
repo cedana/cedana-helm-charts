@@ -1,4 +1,4 @@
-{{- if eq .Values.config.checkpointDir "csx://" }}
+{{- if eq .Values.checkpoint.dir "csx://" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,24 +8,23 @@ metadata:
     {{- include "cedana-helm.labels" . | nindent 4 }}
 data:
   csx-log-level: "{{ .Values.csx.logLevel }}"
-  csx-sock-addr: "{{ .Values.csx.sockAddr }}"
-  csx-memory-cache-percent: "{{ .Values.csx.memoryCachePercent }}"
-  csx-memory-cache-path: "{{ .Values.csx.memoryCachePath }}"
-  csx-local-disk-cache-limit: "{{ .Values.csx.localDiskCacheLimit }}"
-  csx-local-disk-cache-path: "{{ .Values.csx.localDiskCachePath }}"
-  csx-nfs-path: "{{ required "Please provide --set csx.nfsPath=<nfs-path> when config.checkpointDir=csx://" .Values.csx.nfsPath }}"
-  csx-nfs-poll-interval: "{{ .Values.csx.nfsPollInterval }}"
-  csx-tmp-dir: "{{ .Values.csx.tmpDir }}"
-  csx-tmp-dir-object-limit: "{{ .Values.csx.tmpDirObjectLimit }}"
-  csx-tmp-dir-type: "{{ .Values.csx.tmpDirType }}"
-  csx-enable-metrics: "{{ .Values.csx.enableMetrics }}"
-  csx-read-timeout: "{{ .Values.csx.readTimeout }}"
-  csx-write-timeout: "{{ .Values.csx.writeTimeout }}"
-  csx-initialization-timeout: "{{ .Values.csx.initializationTimeout }}"
-  csx-enable-huge-pages: "{{ .Values.csx.enableHugePages }}"
+  csx-sock-addr: "{{ .Values.csx.address }}"
+  csx-memory-cache-percent: "{{ .Values.csx.memoryCache.percent }}"
+  csx-memory-cache-path: "{{ .Values.csx.memoryCache.path }}"
+  csx-local-disk-cache-limit: "{{ div (include "cedana-helm.mebibytes" .Values.csx.diskCache.limit) 1024 }}"
+  csx-local-disk-cache-path: "{{ .Values.csx.diskCache.path }}"
+  csx-nfs-path: "{{ required "checkpoint.dir=csx:// needs csx.nfs.path, a directory on an NFS mount every node has" .Values.csx.nfs.path }}"
+  csx-nfs-poll-interval: "{{ .Values.csx.nfs.pollIntervalSeconds }}"
+  csx-tmp-dir: "{{ .Values.csx.tmpDir.path }}"
+  csx-tmp-dir-object-limit: "{{ .Values.csx.tmpDir.objectLimit }}"
+  csx-tmp-dir-type: "{{ .Values.csx.tmpDir.type }}"
+  csx-read-timeout: "{{ .Values.csx.readTimeoutSeconds }}"
+  csx-write-timeout: "{{ .Values.csx.writeTimeoutSeconds }}"
+  csx-initialization-timeout: "{{ mul .Values.csx.initializationTimeoutSeconds 1000 }}"
+  csx-enable-huge-pages: "{{ .Values.csx.hugePages }}"
   csx-max-io-goroutines: "{{ .Values.csx.maxIOGoroutines }}"
-  csx-direct-io: "{{ .Values.csx.directIO }}"
-  csx-direct-io-buf-size: "{{ .Values.csx.directIOBufSize }}"
-  csx-direct-io-buf-count: "{{ .Values.csx.directIOBufCount }}"
+  csx-direct-io: "{{ .Values.csx.directIO.enabled }}"
+  csx-direct-io-buf-size: "{{ include "cedana-helm.mebibytes" .Values.csx.directIO.bufferSize }}"
+  csx-direct-io-buf-count: "{{ .Values.csx.directIO.bufferCount }}"
   csx-eager-cache: "{{ .Values.csx.eagerCache }}"
 {{- end }}

@@ -1,0 +1,112 @@
+# A checkpoint policy. One in the release namespace covers the cluster; one anywhere else covers
+# its own namespace. Kept on uninstall, since deleting the definition deletes every policy.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: policies.cedana.ai
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+spec:
+  group: cedana.ai
+  scope: Namespaced
+  names:
+    kind: Policy
+    listKind: PolicyList
+    plural: policies
+    singular: policy
+    categories: ["cedana"]
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    additionalPrinterColumns:
+    - name: Paused
+      type: boolean
+      jsonPath: .spec.paused
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+    schema:
+      openAPIV3Schema:
+        type: object
+        required: ["spec"]
+        properties:
+          spec:
+            type: object
+            properties:
+              paused:
+                description: A paused policy takes no checkpoints and deletes none.
+                type: boolean
+              selector:
+                description: The workloads it covers, read from the cluster each time it runs. Empty covers all.
+                type: object
+                properties:
+                  namespaces:
+                    description: Namespaces to cover. Only read in a cluster-wide policy.
+                    type: array
+                    items: {type: string}
+                  labels:
+                    description: Labels the pods have. All must match.
+                    type: object
+                    additionalProperties: {type: string}
+                  kinds:
+                    description: Kinds of the workloads, such as `Deployment`, `Job` or `Pod`.
+                    type: array
+                    items: {type: string}
+                  names:
+                    description: Names of the workloads.
+                    type: array
+                    items: {type: string}
+              triggers:
+                description: When to checkpoint. Each one has exactly one of `interval`, `preemption` or `maintenance`.
+                type: array
+                maxItems: 32
+                items:
+                  type: object
+                  minProperties: 1
+                  maxProperties: 1
+                  properties:
+                    interval:
+                      description: Time between checkpoints, at least `1m`, such as `30m` or `2h`.
+                      type: string
+                      maxLength: 32
+                      x-kubernetes-validations:
+                        - rule: duration(self) >= duration('1m')
+                          message: must be at least 1m
+                      pattern: '^([0-9]+(\.[0-9]+)?(s|m|h))+$'
+                    preemption:
+                      description: If `true`, when the node is cordoned or tainted for removal.
+                      type: boolean
+                    maintenance:
+                      description: When a maintenance window begins.
+                      type: object
+                      required: ["schedule", "duration"]
+                      properties:
+                        schedule:
+                          description: Cron expression for the start of the window, in UTC unless it begins with `CRON_TZ=`.
+                          type: string
+                        duration:
+                          description: How long the window lasts, such as `2h`.
+                          type: string
+                          pattern: '^([0-9]+(\.[0-9]+)?(s|m|h))+$'
+                        nodes:
+                          description: Nodes it is for. Empty for every node.
+                          type: array
+                          items: {type: string}
+              retention:
+                description: Which of the checkpoints it took to delete, for each workload.
+                type: object
+                properties:
+                  keepLast:
+                    description: Newest ready checkpoints to keep. 0 keeps all.
+                    type: integer
+                    minimum: 0
+                  maxAge:
+                    description: Checkpoints older than this, such as `72h`, are deleted, except a workload's newest ready one.
+                    type: string
+                    pattern: '^([0-9]+(\.[0-9]+)?(s|m|h))+$'

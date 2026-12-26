@@ -5,6 +5,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
   annotations:
     helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-2"
     helm.sh/resource-policy: keep
 
 ---
@@ -15,11 +16,50 @@ metadata:
   namespace: {{ .Release.Namespace }}
   annotations:
     helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-2"
     helm.sh/resource-policy: keep
 rules:
+  # The uninstaller removes itself: its DaemonSet, which owns the rest once it is done. To make one object
+  # another's takes the right to delete it, where the cluster enforces that (OwnerReferencesPermissionEnforcement).
+  - apiGroups: ["apps"]
+    resources: ["daemonsets"]
+    resourceNames: [{{ printf "%s-uninstaller" (include "cedana-helm.fullname" .) | quote }}]
+    verbs: ["get", "patch", "delete"]
+  {{- if .Values.imageRegistry }}
   - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["get", "list", "watch"]
+    resources: ["secrets"]
+    resourceNames: [{{ printf "%s-uninstall" (include "cedana-helm.registrySecretName" .) | quote }}]
+    verbs: ["get", "patch", "delete"]
+  {{- end }}
+  - apiGroups: [""]
+    resources: ["serviceaccounts"]
+    resourceNames: [{{ printf "%s-uninstaller-sa" (include "cedana-helm.fullname" .) | quote }}]
+    verbs: ["get", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles"]
+    resourceNames: [{{ printf "%s-uninstaller-role" (include "cedana-helm.fullname" .) | quote }}]
+    verbs: ["get", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    resourceNames: [{{ printf "%s-uninstaller-rb" (include "cedana-helm.fullname" .) | quote }}]
+    verbs: ["get", "patch", "delete"]
+  # The cluster's last upgrade and what checkpoints there were, which the spoke keeps.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames:
+    - {{ printf "%s-upgrade" (include "cedana-helm.spokeName" .) | quote }}
+    - {{ printf "%s-checkpoints" (include "cedana-helm.spokeName" .) | quote }}
+    verbs: ["delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["list", "delete"]
+  {{- if .Values.tokenFactory.enabled }}
+  # Token Factory's API keys, which the spoke creates.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["tokenfactory-keys"]
+    verbs: ["delete"]
+  {{- end }}
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -28,6 +68,7 @@ metadata:
   name: {{ include "cedana-helm.fullname" . }}-uninstaller-clusterrole
   annotations:
     helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-2"
     helm.sh/resource-policy: keep
 rules:
   - apiGroups: [""]
@@ -35,10 +76,18 @@ rules:
     verbs: ["get", "list", "patch", "update"]
   - apiGroups: [""]
     resources: ["namespaces"]
-    verbs: ["delete"]
-  - apiGroups: ["admissionregistration.k8s.io"]
-    resources: ["mutatingwebhookconfigurations"]
-    resourceNames: ["cedana-pd-disagg"]
+    verbs: ["get", "list"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    resourceNames: [{{ printf "%s-uninstaller-clusterrole" (include "cedana-helm.fullname" .) | quote }}]
+    verbs: ["get", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterrolebindings"]
+    resourceNames: [{{ printf "%s-uninstaller-crb" (include "cedana-helm.fullname" .) | quote }}]
+    verbs: ["get", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ printf "%s-ca" (include "cedana-helm.spokeName" .) | quote }}]
     verbs: ["delete"]
 
 ---
@@ -49,6 +98,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
   annotations:
     helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-2"
     helm.sh/resource-policy: keep
 subjects:
   - kind: ServiceAccount
@@ -65,6 +115,7 @@ metadata:
   name: {{ include "cedana-helm.fullname" . }}-uninstaller-crb
   annotations:
     helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-2"
     helm.sh/resource-policy: keep
 subjects:
   - kind: ServiceAccount

@@ -1,0 +1,203 @@
+{{- if .Values.spoke.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}-data
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+spec:
+  accessModes:
+  - ReadWriteOnce
+  {{- with .Values.spoke.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.spoke.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}
+  labels:
+    app.kubernetes.io/component: spoke
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One pod owns the data volume at a time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: spoke
+      {{- include "cedana-helm.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.spoke.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        app.kubernetes.io/component: spoke
+        {{- include "cedana-helm.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "cedana-helm.imagePullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "cedana-helm.spokeName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+      containers:
+      - name: spoke
+        image: {{ include "cedana-helm.image" (list . .Values.spoke.image) }}
+        imagePullPolicy: {{ .Values.spoke.image.pullPolicy }}
+        command:
+        - spoke
+        args:
+        - --listen=:8090
+        - --grpc-listen=:8091
+        - --webhook-listen=:8443
+        - --service={{ include "cedana-helm.spokeName" . }}
+        - --data-dir=/var/lib/cedana-spoke
+        - --auth={{ .Values.spoke.auth }}
+        - {{ printf "--telemetry-max-size=%v" .Values.spoke.telemetry.maxSize | quote }}
+        # The release this install is of: the helper's cedana. A digest says nothing of a branch's tag.
+        {{- with .Values.helper.image }}
+        {{- if or (not .digest) (hasPrefix "v" .tag) }}
+        - {{ printf "--installed-release=%v" .tag | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.upgrades.enabled }}
+        - --upgrade-service-account={{ include "cedana-helm.upgraderName" . }}
+        {{- end }}
+        - {{ printf "--upgrade-chart=%v" .Values.upgrades.chart | quote }}
+        - --upgrade-image={{ include "cedana-helm.image" (list . .Values.tools.image) }}
+        {{- with .Values.cluster.id }}
+        - {{ printf "--cluster-id=%v" . | quote }}
+        {{- end }}
+        {{- with .Values.cluster.name }}
+        - {{ printf "--cluster-name=%v" . | quote }}
+        {{- end }}
+        - {{ printf "--checkpoint-dir=%v" .Values.checkpoint.dir | quote }}
+        {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
+        - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
+        - --remote-control={{ .Values.enrollment.remoteControl }}
+        {{- with .Values.enrollment.cloudURL }}
+        - {{ printf "--cloud=%v" . | quote }}
+        {{- end }}
+        {{- with .Values.enrollment.gateway }}
+        - {{ printf "--gateway=%v" . | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.spoke.persistence.enabled }}
+        - --data-claim={{ include "cedana-helm.spokeName" . }}-data
+        {{- end }}
+        {{- with .Values.tokenFactory }}{{ if .enabled }}
+        - --token-factory
+        - --token-factory-gateway-url=http://switchyard.{{ $.Release.Namespace }}.svc:{{ .switchyard.service.port }}
+        {{- with .switchyard.publicURL }}
+        - {{ printf "--token-factory-gateway-public-url=%v" . | quote }}
+        {{- end }}
+        {{- with .switchyard.providers }}
+        - --token-factory-providers={{ keys . | sortAlpha | join "," }}
+        {{- end }}
+        {{- with .auditSink }}
+        - {{ printf "--token-factory-audit-sink=%v" . | quote }}
+        {{- end }}
+        {{- with .gpuHourPrice }}
+        - {{ printf "--token-factory-gpu-hour-price=%v" . | quote }}
+        {{- end }}
+        {{- with .capture.retentionDays }}
+        - --token-factory-capture-retention={{ mul (int .) 24 }}h
+        {{- end }}
+        - --token-factory-isolate-models={{ .isolateModels }}
+        {{- with .huggingface.endpoint }}
+        - {{ printf "--hf-endpoint=%v" . | quote }}
+        {{- end }}
+        {{- with .models.sharedDir }}
+        - {{ printf "--shared-models-dir=%v" . | quote }}
+        {{- end }}
+        {{- with .models.trainerStableIdDir }}
+        - {{ printf "--trainer-stable-id-dir=%v" . | quote }}
+        {{- end }}
+        {{- with .engines.sglang.image }}
+        - {{ printf "--sglang-image=%v" . | quote }}
+        {{- end }}
+        {{- with .engines.vllm.image }}
+        - {{ printf "--vllm-image=%v" . | quote }}
+        {{- end }}
+        {{- with .loopImage }}
+        - {{ printf "--token-factory-loop-image=%v" . | quote }}
+        {{- end }}
+        {{- end }}{{ end }}
+        {{- with .Values.spoke.extraArgs }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.tokenFactory.enabled }}
+        env:
+        - name: TOKENFACTORY_GATEWAY_TOKEN
+          valueFrom:
+            secretKeyRef: {name: tokenfactory-gateway, key: token}
+        {{- with .Values.tokenFactory.huggingface.tokenSecret }}{{ if .name }}
+        # Hugging Face hub search and config.json reads of gated or private repos.
+        - name: HF_TOKEN
+          valueFrom:
+            secretKeyRef: {name: {{ .name }}, key: {{ .key | default "token" }}}
+        {{- end }}{{ end }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8090
+          protocol: TCP
+        - name: grpc
+          containerPort: 8091
+          protocol: TCP
+        - name: webhook
+          containerPort: 8443
+          protocol: TCP
+        readinessProbe:
+          httpGet: {path: /healthz, port: http, scheme: HTTPS}
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: {path: /healthz, port: http, scheme: HTTPS}
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        {{- with .Values.spoke.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/cedana-spoke
+        {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
+        - name: enrollment
+          mountPath: /var/run/secrets/cedana-enrollment
+          readOnly: true
+        {{- end }}
+      volumes:
+      {{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
+      - name: enrollment
+        secret:
+          secretName: {{ .Values.enrollment.existingSecret | default (printf "%s-enrollment" (include "cedana-helm.spokeName" .)) }}
+      {{- end }}
+      - name: data
+        {{- if .Values.spoke.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ include "cedana-helm.spokeName" . }}-data
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      {{- include "cedana-helm.scheduling" .Values.spoke | nindent 6 }}

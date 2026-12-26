@@ -1,0 +1,82 @@
+{{- if or .Values.enrollment.token .Values.enrollment.existingSecret }}
+# On helm uninstall, the spoke removes the cluster from Cedana Cloud, which then lists it as
+# removed, its usage kept. Best effort: the command gives up after 10 seconds and always succeeds,
+# and the pod prefers the spoke's node, where its image already is. It needs nothing of the
+# release's own: an uninstall that was interrupted has deleted some of it, and must run again.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "cedana-helm.spokeName" . }}-deregister
+  labels:
+    app.kubernetes.io/component: spoke-deregister
+    app.kubernetes.io/created-by: cedana-helm
+    app.kubernetes.io/part-of: cedana-helm
+    {{- include "cedana-helm.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-1" # after the uninstaller's account, before the uninstaller, which removes it
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded,hook-failed
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 60
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: spoke-deregister
+        {{- include "cedana-helm.selectorLabels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "cedana-helm.uninstallPullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "cedana-helm.fullname" . }}-uninstaller-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      containers:
+      - name: deregister
+        image: {{ include "cedana-helm.image" (list . .Values.spoke.image) }}
+        imagePullPolicy: {{ .Values.spoke.image.pullPolicy }}
+        command:
+        - spoke
+        - deregister
+        - --enrollment-token-file=/var/run/secrets/cedana-enrollment/enrollment-token
+        {{- with .Values.enrollment.cloudURL }}
+        - {{ printf "--cloud=%v" . | quote }}
+        {{- end }}
+        {{- with .Values.cluster.id }}
+        - {{ printf "--cluster-id=%v" . | quote }}
+        {{- end }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: enrollment
+          mountPath: /var/run/secrets/cedana-enrollment
+          readOnly: true
+      volumes:
+      - name: enrollment
+        secret:
+          secretName: {{ .Values.enrollment.existingSecret | default (printf "%s-enrollment" (include "cedana-helm.spokeName" .)) }}
+          optional: true
+      affinity:
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/component: spoke
+                  {{- include "cedana-helm.selectorLabels" . | nindent 18 }}
+      {{- with .Values.spoke.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.spoke.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
